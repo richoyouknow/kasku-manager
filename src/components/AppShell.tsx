@@ -146,6 +146,25 @@ function BrandMark() {
   );
 }
 
+function getExternalFallbackDownloadUrl(url: string): string {
+  if (typeof window === "undefined" || !isAndroidNative()) {
+    return url;
+  }
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (
+      parsed.origin === window.location.origin &&
+      parsed.protocol === "https:"
+    ) {
+      parsed.protocol = "http:";
+      return parsed.toString();
+    }
+  } catch {
+    // Keep original URL on parse failure
+  }
+  return url;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -170,6 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [apkUpdating, setApkUpdating] = useState(false);
   const [apkDownloadPercent, setApkDownloadPercent] = useState(0);
   const [apkUpdateMessage, setApkUpdateMessage] = useState<string | null>(null);
+  const [apkFallbackUrl, setApkFallbackUrl] = useState<string | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState(false);
 
   // Mobile Menu Sheet state (Escape closes & returns focus to trigger)
@@ -250,6 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           });
         } else {
           setApkUpdate(null);
+          setApkFallbackUrl(null);
         }
 
         if (!isWebOutdated && !isApkOutdated) {
@@ -376,6 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setApkUpdating(true);
     setApkDownloadPercent(0);
     setApkUpdateMessage(null);
+    setApkFallbackUrl(null);
 
     try {
       const res = await downloadAndInstallNativeApk(
@@ -384,8 +406,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       );
 
       if (!res.supported) {
-        setApkUpdateMessage("Mengunduh APK langsung dari server KasKu...");
-        window.location.href = apkUpdate.downloadUrl;
+        const externalUrl = getExternalFallbackDownloadUrl(apkUpdate.downloadUrl);
+        setApkFallbackUrl(externalUrl);
+        setApkUpdateMessage("Membuka unduhan APK langsung dari server KasKu...");
+        window.location.href = externalUrl;
         return;
       }
 
@@ -686,6 +710,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {apkUpdateMessage && (
                       <p className="mt-0.5 text-[11px] font-medium text-[#5B47D6]">
                         {apkUpdateMessage}
+                        {apkFallbackUrl && (
+                          <a
+                            href={apkFallbackUrl}
+                            className="ml-1 font-semibold underline"
+                          >
+                            Ketuk di sini jika belum mulai
+                          </a>
+                        )}
                       </p>
                     )}
                   </div>
