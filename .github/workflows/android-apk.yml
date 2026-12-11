@@ -2,13 +2,6 @@ name: Build & Release KasKu Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "android/**"
-      - "capacitor.config.ts"
-      - "capacitor-public/**"
 
 permissions:
   contents: write
