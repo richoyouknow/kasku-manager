@@ -1,6 +1,6 @@
 "use client";
 
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, PluginListenerHandle, registerPlugin } from "@capacitor/core";
 
 export interface NativeNotifConfig {
   endpointUrl: string;
@@ -17,6 +17,19 @@ export interface NativeNotifConfig {
 export interface NativeAppVersion {
   versionCode: number;
   versionName: string;
+}
+
+export interface ApkDownloadProgress {
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+}
+
+export interface ApkUpdateResult {
+  supported: boolean;
+  status: "installing" | "permission_required" | "busy" | "fallback";
+  message?: string;
+  fileSize?: number;
 }
 
 export interface NotificationBridgePlugin {
@@ -39,6 +52,18 @@ export interface NotificationBridgePlugin {
   openNotificationSettings(): Promise<{ opened: boolean }>;
   openBatterySettings(): Promise<{ opened: boolean }>;
   getAppVersion(): Promise<NativeAppVersion>;
+  canInstallPackages(): Promise<{ granted: boolean }>;
+  downloadAndInstallApk(options: {
+    url: string;
+  }): Promise<{
+    status: "installing" | "permission_required" | "busy";
+    message?: string;
+    fileSize?: number;
+  }>;
+  addListener(
+    eventName: "apkDownloadProgress",
+    listenerFunc: (data: ApkDownloadProgress) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 const NotificationBridge = registerPlugin<NotificationBridgePlugin>(
@@ -110,5 +135,48 @@ export async function getNativeAppVersion(): Promise<NativeAppVersion | null> {
     return await NotificationBridge.getAppVersion();
   } catch {
     return null;
+  }
+}
+
+export async function downloadAndInstallNativeApk(
+  url: string,
+  onProgress?: (percent: number) => void
+): Promise<ApkUpdateResult> {
+  if (!isAndroidNative()) {
+    return { supported: false, status: "fallback" };
+  }
+
+  let handle: PluginListenerHandle | null = null;
+  try {
+    if (onProgress) {
+      handle = await NotificationBridge.addListener(
+        "apkDownloadProgress",
+        (data) => {
+          if (typeof data?.percent === "number") {
+            onProgress(data.percent);
+          }
+        }
+      );
+    }
+
+    const res = await NotificationBridge.downloadAndInstallApk({ url });
+    return {
+      supported: true,
+      status: res.status,
+      message: res.message,
+      fileSize: res.fileSize,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      /unimplemented|not implemented|does not exist|no such method/i.test(msg)
+    ) {
+      return { supported: false, status: "fallback" };
+    }
+    throw err;
+  } finally {
+    if (handle) {
+      await handle.remove().catch(() => {});
+    }
   }
 }

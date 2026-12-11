@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -13,10 +14,29 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @CapacitorPlugin(name = "NotificationBridge")
 class NotificationBridgePlugin : Plugin() {
+
+    private val isDownloadingApk = AtomicBoolean(false)
+
+    private val downloadHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
 
     @PluginMethod
     fun saveConfig(call: PluginCall) {
@@ -168,6 +188,164 @@ class NotificationBridgePlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("Gagal membaca versi aplikasi: ${e.message}")
         }
+    }
+
+    @PluginMethod
+    fun canInstallPackages(call: PluginCall) {
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+        val ret = JSObject().apply {
+            put("granted", granted)
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun downloadAndInstallApk(call: PluginCall) {
+        val url = call.getString("url")?.trim().orEmpty()
+        if (url.isEmpty() || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+            call.reject("URL unduhan APK tidak valid.")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(fallback)
+                } catch (_: Exception) {
+                    // Ignore settings launch error and still prompt user
+                }
+            }
+            val ret = JSObject().apply {
+                put("status", "permission_required")
+                put(
+                    "message",
+                    "Aktifkan izin 'Izinkan dari sumber ini' untuk KasKu, lalu ketuk Update Sekarang sekali lagi."
+                )
+            }
+            call.resolve(ret)
+            return
+        }
+
+        if (!isDownloadingApk.compareAndSet(false, true)) {
+            val ret = JSObject().apply {
+                put("status", "busy")
+                put("message", "Unduhan pembaruan sedang berjalan.")
+            }
+            call.resolve(ret)
+            return
+        }
+
+        Thread {
+            try {
+                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+                val apkFile = File(updatesDir, "KasKu-update.apk")
+                if (apkFile.exists()) {
+                    apkFile.delete()
+                }
+
+                val request = Request.Builder()
+                    .url(url)
+                    .get()
+                    .build()
+
+                downloadHttpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Server mengembalikan HTTP ${response.code}")
+                    }
+                    val contentType = response.header("Content-Type").orEmpty().lowercase()
+                    if (contentType.contains("text/html")) {
+                        throw IllegalStateException("Respons server bukan file APK yang valid.")
+                    }
+
+                    val body = response.body
+                        ?: throw IllegalStateException("Isi respons unduhan kosong.")
+                    val contentLength = body.contentLength()
+
+                    body.byteStream().use { input ->
+                        FileOutputStream(apkFile).use { output ->
+                            val buffer = ByteArray(8192)
+                            var totalRead = 0L
+                            var lastEmittedPercent = -1
+
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                totalRead += read
+
+                                if (contentLength > 0L) {
+                                    val percent = ((totalRead * 100L) / contentLength)
+                                        .toInt()
+                                        .coerceIn(0, 100)
+                                    if (percent >= lastEmittedPercent + 2 || percent == 100) {
+                                        lastEmittedPercent = percent
+                                        val progressData = JSObject().apply {
+                                            put("percent", percent)
+                                            put("downloadedBytes", totalRead)
+                                            put("totalBytes", contentLength)
+                                        }
+                                        notifyListeners("apkDownloadProgress", progressData)
+                                    }
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
+                }
+
+                val fileLength = apkFile.length()
+                if (fileLength <= 100_000L) {
+                    apkFile.delete()
+                    throw IllegalStateException("File APK terlalu kecil atau rusak ($fileLength byte).")
+                }
+
+                val magic = ByteArray(2)
+                val headerRead = FileInputStream(apkFile).use { it.read(magic) }
+                if (headerRead < 2 || magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+                    apkFile.delete()
+                    throw IllegalStateException("File yang diunduh bukan arsip APK yang valid.")
+                }
+
+                val apkUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    apkFile
+                )
+
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(installIntent)
+
+                val ret = JSObject().apply {
+                    put("status", "installing")
+                    put("fileSize", fileLength)
+                }
+                call.resolve(ret)
+            } catch (e: Exception) {
+                call.reject("Gagal mengunduh pembaruan APK: ${e.message ?: "kesalahan tidak diketahui"}")
+            } finally {
+                isDownloadingApk.set(false)
+            }
+        }.start()
     }
 
     private fun isNotificationServiceEnabled(): Boolean {

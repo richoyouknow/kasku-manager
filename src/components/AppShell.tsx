@@ -44,6 +44,7 @@ import {
   getCachedApi,
 } from "@/lib/client-cache";
 import {
+  downloadAndInstallNativeApk,
   getNativeAppVersion,
   getNativeNotifConfig,
   isAndroidNative,
@@ -166,6 +167,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     versionName: string;
     downloadUrl: string;
   } | null>(null);
+  const [apkUpdating, setApkUpdating] = useState(false);
+  const [apkDownloadPercent, setApkDownloadPercent] = useState(0);
+  const [apkUpdateMessage, setApkUpdateMessage] = useState<string | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState(false);
 
   // Mobile Menu Sheet state (Escape closes & returns focus to trigger)
@@ -366,6 +370,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     clearApiCache();
     setRefreshTick((n) => n + 1);
   }, []);
+
+  async function handleApkUpdate() {
+    if (!apkUpdate || apkUpdating) return;
+    setApkUpdating(true);
+    setApkDownloadPercent(0);
+    setApkUpdateMessage(null);
+
+    try {
+      const res = await downloadAndInstallNativeApk(
+        apkUpdate.downloadUrl,
+        (pct) => setApkDownloadPercent(pct)
+      );
+
+      if (!res.supported) {
+        setApkUpdateMessage("Mengunduh APK langsung dari server KasKu...");
+        window.location.href = apkUpdate.downloadUrl;
+        return;
+      }
+
+      if (res.status === "permission_required" || res.status === "busy") {
+        setApkUpdateMessage(
+          res.message ||
+            "Aktifkan izin instalasi untuk KasKu, lalu ketuk Update Sekarang lagi."
+        );
+        return;
+      }
+
+      if (res.status === "installing") {
+        setApkDownloadPercent(100);
+        setApkUpdateMessage(
+          "Unduhan selesai. Konfirmasi pemasangan pada layar Android."
+        );
+      }
+    } catch (err) {
+      setApkUpdateMessage(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengunduh pembaruan APK. Silakan coba lagi."
+      );
+    } finally {
+      setApkUpdating(false);
+    }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -627,43 +674,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {!dismissedUpdate && (apkUpdate || webUpdateAvailable) && (
               <div
                 role="status"
-                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9D4FA] bg-[#F3F1FF] px-4 py-2.5 text-xs text-[#4C37D6]"
+                className="mb-4 rounded-xl border border-[#D9D4FA] bg-[#F3F1FF] px-4 py-2.5 text-xs text-[#4C37D6]"
               >
-                <span className="font-semibold">
-                  {apkUpdate
-                    ? `Versi baru APK KasKu v${apkUpdate.versionName} sudah tersedia.`
-                    : "Pembaruan tampilan KasKu tersedia. Muat ulang agar versi terbaru tampil."}
-                </span>
-                <div className="flex items-center gap-2">
-                  {apkUpdate ? (
-                    <a
-                      href={apkUpdate.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6]"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Unduh APK</span>
-                    </a>
-                  ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      {apkUpdate
+                        ? `Versi baru APK KasKu v${apkUpdate.versionName} sudah tersedia.`
+                        : "Pembaruan tampilan KasKu tersedia. Muat ulang agar versi terbaru tampil."}
+                    </p>
+                    {apkUpdateMessage && (
+                      <p className="mt-0.5 text-[11px] font-medium text-[#5B47D6]">
+                        {apkUpdateMessage}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {apkUpdate ? (
+                      <button
+                        type="button"
+                        disabled={apkUpdating}
+                        onClick={handleApkUpdate}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6] disabled:opacity-60"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {apkUpdating
+                            ? apkDownloadPercent > 0
+                              ? `Mengunduh ${apkDownloadPercent}%...`
+                              : "Mengunduh..."
+                            : "Update Sekarang"}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Muat Ulang</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => window.location.reload()}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6]"
+                      onClick={() => setDismissedUpdate(true)}
+                      aria-label="Tutup info pembaruan"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#4C37D6] hover:bg-[#EAE6FF]"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Muat Ulang</span>
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setDismissedUpdate(true)}
-                    aria-label="Tutup info pembaruan"
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#4C37D6] hover:bg-[#EAE6FF]"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  </div>
                 </div>
+                {apkUpdating && apkDownloadPercent > 0 && (
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#DDD6FE]">
+                    <div
+                      className="h-full rounded-full bg-[#5E48E8] transition-all duration-150"
+                      style={{ width: `${apkDownloadPercent}%` }}
+                    />
+                  </div>
+                )}
               </div>
             )}
             {children}

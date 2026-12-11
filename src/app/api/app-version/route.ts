@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import apkRelease from "@/lib/apk-release.json";
 
 interface LatestApkInfo {
   versionCode: number | null;
@@ -62,8 +63,19 @@ async function fetchGithubLatestApk(): Promise<LatestApkInfo | null> {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const webBuildId = process.env.NEXT_PUBLIC_APP_BUILD_ID || "dev";
+
+  const reqUrl = new URL(req.url);
+  const proto =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    reqUrl.protocol.replace(":", "") ||
+    "https";
+  const host =
+    req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    req.headers.get("host")?.split(",")[0]?.trim() ||
+    reqUrl.host;
+  const origin = `${proto}://${host}`;
 
   const envCode = Number(process.env.LATEST_APK_VERSION_CODE || "");
   const envName = process.env.LATEST_APK_VERSION_NAME?.trim() || null;
@@ -75,6 +87,17 @@ export async function GET() {
       versionCode: envCode,
       versionName: envName,
       downloadUrl: envUrl,
+      releaseUrl: null,
+    };
+  } else if (
+    Number.isFinite(apkRelease?.versionCode) &&
+    apkRelease.versionCode > 0 &&
+    apkRelease?.downloadPath
+  ) {
+    latestApk = {
+      versionCode: apkRelease.versionCode,
+      versionName: apkRelease.versionName || null,
+      downloadUrl: `${origin}${apkRelease.downloadPath}?v=${apkRelease.versionCode}`,
       releaseUrl: null,
     };
   } else {
