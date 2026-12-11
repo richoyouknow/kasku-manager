@@ -12,6 +12,7 @@ export interface NativeNotifConfig {
   lastNotifSummary?: string;
   lastWebhookStatus?: string;
   lastWebhookTime?: number;
+  recentPackages?: string[];
 }
 
 export interface NativeAppVersion {

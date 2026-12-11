@@ -50,6 +50,8 @@ export const BANK_PACKAGE_LABELS: Record<string, string> = {
   "id.dana": "DANA",
   "com.shopee.id": "ShopeePay",
   "com.shopeepay.id": "ShopeePay",
+  "com.shopee.pay.id": "ShopeePay",
+  "com.airpay.id": "ShopeePay",
   "com.jago.digitalBanking": "Bank Jago",
   "com.bsm.activity2": "BSI",
   "id.co.bankbsi.byond": "BSI",
@@ -71,20 +73,20 @@ const PROMO_ONLY_PATTERNS = [
 ];
 
 const COMPLETED_TX_MARKERS =
-  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|dikreditkan|kamu\s+(?:berhasil|menerima)|transaksi\s+(?:qris|berhasil|sebesar|masuk|keluar)|transfer\s+(?:dari|ke|masuk|keluar)|pembayaran|pembelian|top\s*up\s+(?:berhasil|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai)\b/i;
+  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|didebit|dikreditkan|dikredit|telah\s+membayar|berhasil\s+(?:bayar|kirim|transfer|top\s*up)|kamu\s+(?:berhasil|menerima|bayar|mengirim|kirim|dapat|mendapat)|isi\s+saldo|transaksi\s+(?:qris|berhasil|sebesar|masuk|keluar|debit|kredit)|transfer\s+(?:dari|ke|masuk|keluar|diterima)|pembayaran|pembelian|top\s*up\s+(?:berhasil|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai|bertambah|berkurang)\b/i;
 
 const INCOME_PATTERNS = [
-  /\b(dana\s+masuk|uang\s+masuk|saldo\s+masuk|transfer\s+masuk|transaksi\s+masuk|kredit\s+sebesar|dikreditkan|mutasi\s+kredit)\b/i,
-  /\b(anda\s+menerima|kamu\s+(?:berhasil\s+)?menerima|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
+  /\b(dana\s+masuk|uang\s+masuk|saldo\s+masuk|transfer\s+masuk|transfer\s+diterima|transaksi\s+masuk|transaksi\s+kredit|kredit\s+sebesar|dikreditkan|dikredit|mutasi\s+kredit)\b/i,
+  /\b(anda\s+menerima|kamu\s+(?:berhasil\s+)?(?:menerima|dapat|mendapat)|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
   /\b(transfer\s+dari|kiriman\s+dari|masuk\s+dari|masuk\s+ke\s+rekening|masuk\s+ke\s+saldo)\b/i,
-  /\b(bunga\s+tabungan|refund\s+berhasil|pengembalian\s+dana|pencairan\s+dana)\b/i,
+  /\b(bunga\s+tabungan|refund\s+berhasil|pengembalian\s+dana|pencairan\s+dana|dana\s+kaget|bertambah)\b/i,
   /(?:^|[\s(])\+\s*(?:rp\.?|idr)\b/i,
 ];
 
 const EXPENSE_PATTERNS = [
-  /\b(pembayaran|pembayaran\s+qris|berhasil\s+dibayar|dibayar\s+ke|dibayarkan|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+ke|qris\s+di)\b/i,
-  /\b(transfer\s+ke|kamu\s+berhasil\s+transfer|transfer\s+keluar|dana\s+keluar|uang\s+keluar|transaksi\s+keluar|terdebit|debit\s+sebesar|mutasi\s+debit)\b/i,
-  /\b(kirim\s+(?:uang|dana)\s+ke|berhasil\s+mengirim|berhasil\s+dikirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit)\b/i,
+  /\b(pembayaran|pembayaran\s+qris|berhasil\s+(?:dibayar|bayar)|dibayar\s+ke|dibayarkan|telah\s+membayar|kamu\s+(?:bayar|mengirim|kirim)|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+ke|qris\s+di)\b/i,
+  /\b(transfer\s+ke|kamu\s+berhasil\s+transfer|transfer\s+keluar|dana\s+keluar|uang\s+keluar|transaksi\s+keluar|transaksi\s+debit|terdebit|didebit|debit\s+sebesar|mutasi\s+debit)\b/i,
+  /\b(kirim\s+(?:uang|dana)\s+ke|berhasil\s+(?:mengirim|kirim)|berhasil\s+dikirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit|berkurang)\b/i,
   /(?:^|[\s(])-\s*(?:rp\.?|idr)\b/i,
 ];
 
@@ -189,7 +191,11 @@ function detectDirection(
 
   if (isIncome && isExpense) {
     // Prioritaskan pola yang lebih spesifik seperti "menerima" / "dana masuk" vs "transfer ke"
-    if (/\b(dana\s+masuk|uang\s+masuk|transfer\s+masuk|anda\s+menerima|berhasil\s+diterima)\b/i.test(cleanedText)) {
+    if (
+      /\b(dana\s+masuk|uang\s+masuk|transfer\s+masuk|transfer\s+diterima|transaksi\s+kredit|dikreditkan|dikredit|anda\s+menerima|kamu\s+(?:berhasil\s+)?(?:menerima|dapat|mendapat)|berhasil\s+diterima)\b/i.test(
+        cleanedText
+      )
+    ) {
       return "income";
     }
     return "expense";
@@ -212,7 +218,7 @@ function extractTransactionTitle(
       prefix: "QRIS ",
     },
     {
-      regex: /\b(?:pembayaran|bayar|belanja|transaksi)\s+(?:di|ke)\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|[.,;\n]|$)/i,
+      regex: /\b(?:pembayaran|bayar|membayar|belanja|transaksi)\s+(?:(?:sebesar\s+)?(?:rp\.?|idr)\s*[\d.,]+\s+)?(?:di|ke)\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|[.,;\n]|$)/i,
       prefix: "",
     },
     {

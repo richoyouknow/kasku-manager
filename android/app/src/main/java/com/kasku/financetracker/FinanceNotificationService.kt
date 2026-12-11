@@ -159,16 +159,25 @@ class FinanceNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
 
-        val packageName = sbn.packageName ?: return
+        val packageName = sbn.packageName?.trim() ?: return
+        if (
+            packageName == applicationContext.packageName ||
+            packageName == "android" ||
+            packageName == "com.android.systemui"
+        ) {
+            return
+        }
+
+        val notification = sbn.notification ?: return
+        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+
+        NotificationConfigStore.recordRecentPackage(applicationContext, packageName)
+
         val appLabel = NotificationConfigStore.ALLOWED_BANK_PACKAGES[packageName] ?: return
 
         if (!NotificationConfigStore.isEnabled(applicationContext)) {
             return
         }
-
-        val notification = sbn.notification ?: return
-        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
-        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 
         val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
@@ -177,6 +186,12 @@ class FinanceNotificationService : NotificationListenerService() {
         val bodyText = extractBodyText(extras, notification)
 
         if (title.isEmpty() && bodyText.isEmpty()) return
+
+        val hasRupiah = Regex("""\b(?:rp\.?|idr)\s*\d""", RegexOption.IGNORE_CASE)
+            .containsMatchIn("$title $bodyText")
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 && !hasRupiah) {
+            return
+        }
 
         NotificationConfigStore.recordListenerConnected(applicationContext, true)
         NotificationConfigStore.recordLastNotifSummary(

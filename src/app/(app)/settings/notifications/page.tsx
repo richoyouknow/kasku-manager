@@ -657,6 +657,17 @@ export default function NotificationSettingsPage() {
                 </p>
               ) : null}
             </div>
+
+            {nativeDiag?.recentPackages && nativeDiag.recentPackages.length > 0 && (
+              <div className="border-t border-[#EAECF0] pt-2.5 sm:col-span-2 lg:col-span-4">
+                <p className="text-[11px] font-medium text-[#6B7280]">
+                  Paket Aplikasi Terbaru yang Memicu Notifikasi (untuk cek ID aplikasi bank/e-Wallet)
+                </p>
+                <p className="mt-0.5 break-all font-mono text-[11px] text-[#111827]">
+                  {nativeDiag.recentPackages.join(", ")}
+                </p>
+              </div>
+            )}
           </div>
         )}
 

@@ -65,12 +65,17 @@ class NotificationBridgePlugin : Plugin() {
         for (pkg in NotificationConfigStore.ALLOWED_BANK_PACKAGES.keys) {
             packages.put(pkg)
         }
+        val recentPackages = JSArray()
+        for (pkg in NotificationConfigStore.getRecentPackages(context)) {
+            recentPackages.put(pkg)
+        }
 
         val ret = JSObject().apply {
             put("endpointUrl", NotificationConfigStore.getEndpointUrl(context))
             put("hasSecret", NotificationConfigStore.getWebhookSecret(context).isNotBlank())
             put("enabled", NotificationConfigStore.isEnabled(context))
             put("allowedPackages", packages)
+            put("recentPackages", recentPackages)
             put("listenerConnected", NotificationConfigStore.isListenerConnected(context))
             put("lastConnectedAt", NotificationConfigStore.getLastConnectedAt(context))
             put("lastNotifSummary", NotificationConfigStore.getLastNotifSummary(context))

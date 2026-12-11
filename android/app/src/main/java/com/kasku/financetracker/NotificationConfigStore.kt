@@ -13,6 +13,7 @@ object NotificationConfigStore {
     private const val KEY_LAST_NOTIF_SUMMARY = "last_notif_summary"
     private const val KEY_LAST_WEBHOOK_STATUS = "last_webhook_status"
     private const val KEY_LAST_WEBHOOK_TIME = "last_webhook_time"
+    private const val KEY_RECENT_PACKAGES = "recent_notif_packages"
 
     const val DEFAULT_ENDPOINT_URL = "https://kasku-manager.vercel.app/api/webhook/notif"
 
@@ -37,6 +38,8 @@ object NotificationConfigStore {
         "id.dana" to "DANA",
         "com.shopee.id" to "ShopeePay",
         "com.shopeepay.id" to "ShopeePay",
+        "com.shopee.pay.id" to "ShopeePay",
+        "com.airpay.id" to "ShopeePay",
         "com.jago.digitalBanking" to "Bank Jago",
         "com.bsm.activity2" to "BSI",
         "id.co.bankbsi.byond" to "BSI",
@@ -122,5 +125,20 @@ object NotificationConfigStore {
 
     fun getLastWebhookTime(context: Context): Long {
         return prefs(context).getLong(KEY_LAST_WEBHOOK_TIME, 0L)
+    }
+
+    fun recordRecentPackage(context: Context, pkg: String) {
+        val cleanPkg = pkg.trim()
+        if (cleanPkg.isEmpty()) return
+        val existing = getRecentPackages(context).filterNot { it == cleanPkg }
+        val updated = (listOf(cleanPkg) + existing).take(8)
+        prefs(context).edit()
+            .putString(KEY_RECENT_PACKAGES, updated.joinToString(","))
+            .apply()
+    }
+
+    fun getRecentPackages(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_RECENT_PACKAGES, "") ?: ""
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     }
 }
