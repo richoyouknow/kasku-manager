@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --surface-canvas: #f8f9fb;
+  --surface-sidebar: #f8f9fa;
+  --surface-card: #ffffff;
+  --surface-muted: #f3f4f6;
+  --border-subtle: #eaecf0;
+  --border-strong: #d1d5db;
+  --ink-primary: #111827;
+  --ink-secondary: #6b7280;
+  --ink-muted: #9ca3af;
+  --brand-primary: #5e48e8;
+  --brand-primary-hover: #4c37d6;
+  --brand-primary-tint: #f3f1ff;
+  --brand-primary-ink: #4c37d6;
+  --income-primary: #10b981;
+  --income-tint: #ecfdf5;
+  --income-ink: #047857;
+  --expense-primary: #f97316;
+  --expense-tint: #fff7ed;
+  --expense-ink: #c2410c;
+  --danger-primary: #dc2626;
+  --danger-tint: #fef2f2;
+  --danger-ink: #b91c1c;
+  --transfer-primary: #5e48e8;
+  --transfer-tint: #f3f1ff;
+  --transfer-ink: #4c37d6;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Pointer cursor on all enabled interactive elements */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* High-contrast visible focus indicator */
+  :focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

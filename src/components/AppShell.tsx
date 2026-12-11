@@ -1,0 +1,842 @@
+"use client";
+
+import {
+  createContext,
+  FormEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  Bell,
+  BellRing,
+  DatabaseBackup,
+  Download,
+  HandCoins,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  PieChart,
+  Plus,
+  RefreshCw,
+  Repeat,
+  ScanLine,
+  Search,
+  SlidersHorizontal,
+  Tags,
+  Target,
+  Wallet,
+  X,
+} from "lucide-react";
+import { formatTodayLabelWIB } from "@/lib/date";
+import {
+  clearApiCache,
+  fetchJsonCached,
+  getCachedApi,
+} from "@/lib/client-cache";
+import { getNativeAppVersion } from "@/lib/native-notif-bridge";
+import { TransactionDTO, TransactionType } from "@/lib/types";
+import { TransactionFormModal } from "@/components/TransactionFormModal";
+
+interface OpenTransactionOptions {
+  editTransaction?: TransactionDTO | null;
+  defaultType?: TransactionType;
+  defaultWalletId?: string;
+}
+
+interface AppActionsContextValue {
+  openTransactionModal: (options?: OpenTransactionOptions) => void;
+  refreshTick: number;
+  triggerRefresh: () => void;
+}
+
+const AppActionsContext = createContext<AppActionsContextValue | null>(null);
+
+export function useAppActions(): AppActionsContextValue {
+  const ctx = useContext(AppActionsContext);
+  if (!ctx) {
+    throw new Error("useAppActions harus dipakai di dalam AppShell.");
+  }
+  return ctx;
+}
+
+const MAIN_NAV = [
+  { href: "/", label: "Beranda", icon: LayoutDashboard },
+  { href: "/wallets", label: "Dompet", icon: Wallet },
+  { href: "/transactions", label: "Transaksi", icon: ArrowLeftRight },
+  { href: "/inbox", label: "Inbox Review", icon: Inbox },
+  { href: "/scan", label: "Scan Nota", icon: ScanLine },
+] as const;
+
+const PLANNING_NAV = [
+  { href: "/budgets", label: "Anggaran", icon: PieChart },
+  { href: "/goals", label: "Target Tabungan", icon: Target },
+  { href: "/debts", label: "Hutang & Piutang", icon: HandCoins },
+  { href: "/recurring", label: "Transaksi Rutin", icon: Repeat },
+  { href: "/categories", label: "Kategori", icon: Tags },
+  { href: "/reports", label: "Laporan", icon: BarChart3 },
+] as const;
+
+const OTHER_NAV = [
+  { href: "/ai-assistant", label: "Asisten AI", icon: MessageSquareText },
+  { href: "/settings/notifications", label: "Notifikasi HP", icon: BellRing },
+  { href: "/settings/ai", label: "Pengaturan AI", icon: SlidersHorizontal },
+  { href: "/settings/backup", label: "Backup & Restore", icon: DatabaseBackup },
+] as const;
+
+const ALL_NAV = [...MAIN_NAV, ...PLANNING_NAV, ...OTHER_NAV];
+
+const MOBILE_SHEET_NAV = [
+  { href: "/inbox", label: "Inbox Review", icon: Inbox },
+  { href: "/scan", label: "Scan Nota", icon: ScanLine },
+  { href: "/wallets", label: "Dompet", icon: Wallet },
+  { href: "/categories", label: "Kategori", icon: Tags },
+  { href: "/budgets", label: "Anggaran", icon: PieChart },
+  { href: "/debts", label: "Hutang & Piutang", icon: HandCoins },
+  { href: "/recurring", label: "Transaksi Rutin", icon: Repeat },
+  { href: "/goals", label: "Target Tabungan", icon: Target },
+  { href: "/ai-assistant", label: "Asisten AI", icon: MessageSquareText },
+  { href: "/settings/notifications", label: "Notifikasi HP", icon: BellRing },
+  { href: "/settings/ai", label: "Pengaturan AI", icon: SlidersHorizontal },
+  { href: "/settings/backup", label: "Backup & Restore", icon: DatabaseBackup },
+] as const;
+
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function BrandMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#5E48E8] text-white"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M7.5 6.5V17.5M15.5 6.5L10.5 12L15.5 17.5"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editTx, setEditTx] = useState<TransactionDTO | null>(null);
+  const [defaultType, setDefaultType] = useState<TransactionType>("expense");
+  const [defaultWalletId, setDefaultWalletId] = useState<string | undefined>(
+    undefined
+  );
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [inboxCount, setInboxCount] = useState<number>(
+    () => getCachedApi<{ count: number }>("/api/inbox?countOnly=true")?.count ?? 0
+  );
+  const [headerSearch, setHeaderSearch] = useState("");
+  const [webUpdateAvailable, setWebUpdateAvailable] = useState(false);
+  const [apkUpdate, setApkUpdate] = useState<{
+    versionName: string;
+    downloadUrl: string;
+  } | null>(null);
+  const [dismissedUpdate, setDismissedUpdate] = useState(false);
+
+  // Mobile Menu Sheet state (Escape closes & returns focus to trigger)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const inboxLoadedOnceRef = useRef(false);
+
+  const todayLabel = useMemo(() => formatTodayLabelWIB(), []);
+
+  useEffect(() => {
+    const shouldFetch =
+      !inboxLoadedOnceRef.current || refreshTick > 0 || pathname === "/inbox";
+    if (!shouldFetch) return;
+    inboxLoadedOnceRef.current = true;
+
+    let cancelled = false;
+    async function loadInboxCount() {
+      try {
+        const res = await fetchJsonCached<{ count?: number }>(
+          "/api/inbox?countOnly=true"
+        );
+        if (!res.ok) return;
+        if (!cancelled && typeof res.data?.count === "number") {
+          setInboxCount(res.data.count);
+        }
+      } catch {
+        // Non-blocking badge refresh
+      }
+    }
+    loadInboxCount();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick, pathname]);
+
+  // Check for web or native APK updates on mount & app resume
+  useEffect(() => {
+    let cancelled = false;
+    const currentBuildId = process.env.NEXT_PUBLIC_APP_BUILD_ID || "dev";
+
+    async function checkForUpdates() {
+      try {
+        const [verRes, nativeVer] = await Promise.all([
+          fetch("/api/app-version", { cache: "no-store" }),
+          getNativeAppVersion(),
+        ]);
+        if (!verRes.ok || cancelled) return;
+        const json = (await verRes.json()) as {
+          webBuildId?: string;
+          latestApk?: {
+            versionCode?: number | null;
+            versionName?: string | null;
+            downloadUrl?: string | null;
+          } | null;
+        };
+
+        if (
+          json.webBuildId &&
+          currentBuildId !== "dev" &&
+          !currentBuildId.startsWith("local-") &&
+          json.webBuildId !== "dev" &&
+          json.webBuildId !== currentBuildId
+        ) {
+          setWebUpdateAvailable(true);
+        }
+
+        if (
+          nativeVer &&
+          json.latestApk?.versionCode &&
+          json.latestApk.downloadUrl &&
+          json.latestApk.versionCode > nativeVer.versionCode
+        ) {
+          setApkUpdate({
+            versionName: json.latestApk.versionName || String(json.latestApk.versionCode),
+            downloadUrl: json.latestApk.downloadUrl,
+          });
+        }
+      } catch {
+        // Silent fallback when offline
+      }
+    }
+
+    checkForUpdates();
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        checkForUpdates();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
+  const closeMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false);
+    setTimeout(() => {
+      mobileMenuTriggerRef.current?.focus();
+    }, 0);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        closeMobileMenu();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen, closeMobileMenu]);
+
+  const openTransactionModal = useCallback(
+    (options?: OpenTransactionOptions) => {
+      setEditTx(options?.editTransaction ?? null);
+      setDefaultType(options?.defaultType ?? "expense");
+      setDefaultWalletId(options?.defaultWalletId);
+      setModalOpen(true);
+    },
+    []
+  );
+
+  const triggerRefresh = useCallback(() => {
+    clearApiCache();
+    setRefreshTick((n) => n + 1);
+  }, []);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  function handleHeaderSearchSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = headerSearch.trim();
+    if (!trimmed) {
+      router.push("/transactions");
+      return;
+    }
+    router.push(`/transactions?q=${encodeURIComponent(trimmed)}`);
+  }
+
+  const activeNavItem = useMemo(() => {
+    return ALL_NAV.find((item) => isNavActive(pathname, item.href)) ?? ALL_NAV[0];
+  }, [pathname]);
+
+  const ActiveHeaderIcon = activeNavItem.icon;
+
+  const isMenuRouteActive = useMemo(
+    () => MOBILE_SHEET_NAV.some((item) => isNavActive(pathname, item.href)),
+    [pathname]
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      openTransactionModal,
+      refreshTick,
+      triggerRefresh,
+    }),
+    [openTransactionModal, refreshTick, triggerRefresh]
+  );
+
+  return (
+    <AppActionsContext.Provider value={contextValue}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#5E48E8] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Lewati ke konten utama
+      </a>
+
+      {/* Desktop Fixed Left Sidebar (>= 768px) */}
+      <aside
+        aria-label="Navigasi utama desktop"
+        className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#EAECF0] bg-[#F8F9FA] md:flex xl:w-64"
+      >
+        {/* Brand Header */}
+        <div className="flex h-16 items-center justify-between px-5">
+          <Link href="/" className="flex items-center gap-2.5">
+            <BrandMark />
+            <div className="leading-none">
+              <span className="block text-[17px] font-bold tracking-tight text-[#111827]">
+                KasKu
+              </span>
+              <span className="mt-0.5 block text-[11px] font-medium text-[#6B7280]">
+                Keuangan Pribadi
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Grouped Navigation */}
+        <nav
+          className="flex-1 space-y-5 overflow-y-auto px-3.5 py-3"
+          aria-label="Menu utama"
+        >
+          <div>
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Utama
+            </p>
+            <div className="space-y-0.5">
+              {MAIN_NAV.map((item) => (
+                <DesktopNavLink
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  active={isNavActive(pathname, item.href)}
+                  badgeCount={item.href === "/inbox" ? inboxCount : 0}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Perencanaan
+            </p>
+            <div className="space-y-0.5">
+              {PLANNING_NAV.map((item) => (
+                <DesktopNavLink
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  active={isNavActive(pathname, item.href)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Lainnya
+            </p>
+            <div className="space-y-0.5">
+              {OTHER_NAV.map((item) => (
+                <DesktopNavLink
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  active={isNavActive(pathname, item.href)}
+                />
+              ))}
+            </div>
+          </div>
+        </nav>
+
+        {/* Sidebar Footer */}
+        <div className="border-t border-[#EAECF0] p-3.5">
+          <p className="mb-2 px-2 text-[11px] font-medium text-[#6B7280]">
+            {todayLabel}
+          </p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-[#EAECF0] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#F3F4F6] disabled:opacity-60"
+          >
+            <LogOut
+              className="h-4 w-4 text-[#6B7280]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Right Column: Sticky Top Header Bar + Main Content Area */}
+      <div className="min-h-dvh bg-[#F8F9FB] md:pl-60 xl:pl-64">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#EAECF0] bg-white px-4 sm:px-6">
+          {/* Left: Page Icon + Active Title (Desktop) / Brand + Title (Mobile) */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" className="flex shrink-0 items-center gap-2 md:hidden">
+              <BrandMark />
+              <span className="text-[15px] font-bold tracking-tight text-[#111827]">
+                KasKu
+              </span>
+            </Link>
+            <span
+              aria-hidden="true"
+              className="text-sm text-[#D1D5DB] md:hidden"
+            >
+              /
+            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <ActiveHeaderIcon
+                className="hidden h-4 w-4 shrink-0 text-[#6B7280] md:block"
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+              <span className="truncate text-sm font-semibold text-[#111827] md:text-[15px]">
+                {activeNavItem.label}
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Pill Search + Utility Actions */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <form
+              onSubmit={handleHeaderSearchSubmit}
+              role="search"
+              className="relative hidden sm:block"
+            >
+              <label htmlFor="global-tx-search" className="sr-only">
+                Cari transaksi
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+              <input
+                id="global-tx-search"
+                type="search"
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
+                placeholder="Cari transaksi..."
+                className="h-9 w-48 rounded-full border border-[#EAECF0] bg-[#F8F9FB] pl-9 pr-3.5 text-xs font-medium text-[#111827] placeholder:text-[#6B7280] transition-colors focus:border-[#5E48E8] focus:bg-white lg:w-64"
+              />
+            </form>
+
+            <button
+              type="button"
+              onClick={() => openTransactionModal()}
+              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#4C37D6] active:bg-[#3F2BC2] md:inline-flex"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              <span>Catat</span>
+            </button>
+
+            <Link
+              href="/inbox"
+              aria-label={
+                inboxCount > 0
+                  ? `Inbox Review (${inboxCount} menunggu konfirmasi)`
+                  : "Inbox Review"
+              }
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#6B7280] transition-colors hover:bg-[#F8F9FB] hover:text-[#111827]"
+            >
+              <Bell className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+              {inboxCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F97316] px-1 text-[10px] font-bold tabular-nums text-white">
+                  {inboxCount > 99 ? "99+" : inboxCount}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/settings/ai"
+              aria-label="Pengaturan AI"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#6B7280] transition-colors hover:bg-[#F8F9FB] hover:text-[#111827] sm:flex"
+            >
+              <SlidersHorizontal
+                className="h-4 w-4"
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              aria-label="Keluar dari akun"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#6B7280] transition-colors hover:bg-[#F8F9FB] hover:text-[#111827] md:hidden"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {/* Main Content Canvas */}
+        <main id="main-content" className="pb-24 md:pb-10">
+          <div className="mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 md:py-6">
+            {!dismissedUpdate && (apkUpdate || webUpdateAvailable) && (
+              <div
+                role="status"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9D4FA] bg-[#F3F1FF] px-4 py-2.5 text-xs text-[#4C37D6]"
+              >
+                <span className="font-semibold">
+                  {apkUpdate
+                    ? `Versi baru APK KasKu v${apkUpdate.versionName} sudah tersedia.`
+                    : "Pembaruan tampilan KasKu tersedia. Muat ulang agar versi terbaru tampil."}
+                </span>
+                <div className="flex items-center gap-2">
+                  {apkUpdate ? (
+                    <a
+                      href={apkUpdate.downloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6]"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Unduh APK</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => window.location.reload()}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4C37D6]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Muat Ulang</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDismissedUpdate(true)}
+                    aria-label="Tutup info pembaruan"
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#4C37D6] hover:bg-[#EAE6FF]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar (< 768px) - 5 Menu with Center + Catat */}
+      <nav
+        aria-label="Navigasi bawah mobile"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#EAECF0] bg-white shadow-[0_-2px_12px_rgba(17,24,39,0.05)] md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1.5 py-1.5">
+          <MobileNavLink
+            href="/"
+            label="Beranda"
+            active={pathname === "/"}
+            icon={LayoutDashboard}
+          />
+          <MobileNavLink
+            href="/transactions"
+            label="Transaksi"
+            active={isNavActive(pathname, "/transactions")}
+            icon={ArrowLeftRight}
+          />
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => openTransactionModal()}
+              aria-label="Catat transaksi baru"
+              className="-mt-4 flex min-h-[52px] min-w-[58px] flex-col items-center justify-center rounded-2xl bg-[#5E48E8] px-2.5 py-1.5 text-white shadow-sm transition-colors hover:bg-[#4C37D6] active:bg-[#3F2BC2]"
+            >
+              <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+              <span className="mt-0.5 text-[11px] font-semibold leading-none">
+                Catat
+              </span>
+            </button>
+          </div>
+          <MobileNavLink
+            href="/reports"
+            label="Laporan"
+            active={isNavActive(pathname, "/reports")}
+            icon={BarChart3}
+          />
+          <button
+            ref={mobileMenuTriggerRef}
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-menu-sheet"
+            className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[11px] transition-colors ${
+              isMenuRouteActive || mobileMenuOpen
+                ? "font-semibold text-[#5E48E8]"
+                : "font-medium text-[#6B7280] hover:text-[#111827]"
+            }`}
+          >
+            {(isMenuRouteActive || mobileMenuOpen) && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 h-0.5 w-7 rounded-full bg-[#5E48E8]"
+              />
+            )}
+            <Menu
+              className="h-5 w-5"
+              strokeWidth={isMenuRouteActive ? 2.1 : 1.75}
+              aria-hidden="true"
+            />
+            {inboxCount > 0 && (
+              <span
+                aria-label={`${inboxCount} notifikasi perlu review`}
+                className="absolute right-2.5 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F97316] px-1 text-[10px] font-bold text-white"
+              >
+                {inboxCount > 99 ? "99+" : inboxCount}
+              </span>
+            )}
+            <span className="mt-1 leading-none">Menu</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Mobile Secondary Destinations Sheet */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-[#111827]/45 md:hidden"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeMobileMenu();
+          }}
+        >
+          <div
+            id="mobile-menu-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-menu-title"
+            className="w-full rounded-t-2xl border-t border-[#EAECF0] bg-white p-5"
+            style={{
+              paddingBottom:
+                "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2
+                  id="mobile-menu-title"
+                  className="text-base font-bold text-[#111827]"
+                >
+                  Menu Keuangan
+                </h2>
+                <p className="text-xs text-[#6B7280]">{todayLabel}</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeMobileMenu}
+                aria-label="Tutup menu"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+              >
+                <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {MOBILE_SHEET_NAV.map((item) => {
+                const Icon = item.icon;
+                const active = isNavActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
+                      active
+                        ? "border-[#5E48E8] bg-[#F3F1FF] font-semibold text-[#4C37D6]"
+                        : "border-[#EAECF0] bg-[#F8F9FB] font-medium text-[#111827] hover:bg-[#F3F4F6]"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? "text-[#5E48E8]" : "text-[#6B7280]"
+                      }`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.href === "/inbox" && inboxCount > 0 && (
+                      <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                        {inboxCount > 99 ? "99+" : inboxCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Quick/Edit Transaction Modal */}
+      <TransactionFormModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSaved={triggerRefresh}
+        editTransaction={editTx}
+        defaultType={defaultType}
+        defaultWalletId={defaultWalletId}
+      />
+    </AppActionsContext.Provider>
+  );
+}
+
+function DesktopNavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  badgeCount = 0,
+}: {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  active: boolean;
+  badgeCount?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-[38px] items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px] transition-colors ${
+        active
+          ? "border-[#E5E7EB] bg-white font-semibold text-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+          : "border-transparent font-medium text-[#6B7280] hover:bg-white/70 hover:text-[#111827]"
+      }`}
+    >
+      <Icon
+        className={`h-4 w-4 shrink-0 ${
+          active ? "text-[#5E48E8]" : "text-[#6B7280]"
+        }`}
+        strokeWidth={active ? 2 : 1.75}
+        aria-hidden="true"
+      />
+      <span className="flex-1 truncate">{label}</span>
+      {badgeCount > 0 && (
+        <span
+          aria-label={`${badgeCount} menunggu konfirmasi`}
+          className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white"
+        >
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function MobileNavLink({
+  href,
+  label,
+  active,
+  icon: Icon,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  icon: typeof LayoutDashboard;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[11px] transition-colors ${
+        active
+          ? "font-semibold text-[#5E48E8]"
+          : "font-medium text-[#6B7280] hover:text-[#111827]"
+      }`}
+    >
+      {active && (
+        <span
+          aria-hidden="true"
+          className="absolute top-0 h-0.5 w-7 rounded-full bg-[#5E48E8]"
+        />
+      )}
+      <Icon
+        className="h-5 w-5"
+        strokeWidth={active ? 2.1 : 1.75}
+        aria-hidden="true"
+      />
+      <span className="mt-1 leading-none">{label}</span>
+    </Link>
+  );
+}

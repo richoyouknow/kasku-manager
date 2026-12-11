@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model Wallet {
+  id                    String                 @id @default(uuid())
+  name                  String
+  type                  String                 // "cash" | "bank" | "ewallet" | "credit"
+  balance               Decimal                @default(0) @db.Decimal(15, 2)
+  notifKeywords         String?                @db.Text // JSON array string, misal: '["BCA","m-BCA"]'
+  includeInTotal        Boolean                @default(true)
+  isArchived            Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  transactions          Transaction[]          @relation("SourceWallet")
+  incomingTransfers     Transaction[]          @relation("TargetWallet")
+  recurringTransactions RecurringTransaction[]
+  savingsGoals          SavingsGoal[]
+}
+
+model Category {
+  id                    String                 @id @default(uuid())
+  name                  String
+  type                  String                 // "income" | "expense"
+  icon                  String                 @default("wallet")
+  color                 String                 @default("#3b82f6")
+  monthlyBudget         Decimal?               @db.Decimal(15, 2)
+  isArchived            Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
+}
+
+model Transaction {
+  id              String       @id @default(uuid())
+  walletId        String
+  wallet          Wallet       @relation("SourceWallet", fields: [walletId], references: [id], onDelete: Restrict)
+  targetWalletId  String?
+  targetWallet    Wallet?      @relation("TargetWallet", fields: [targetWalletId], references: [id], onDelete: SetNull)
+  categoryId      String?
+  category        Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  type            String       // "income" | "expense" | "transfer"
+  amount          Decimal      @db.Decimal(15, 2)
+  adminFee        Decimal      @default(0) @db.Decimal(15, 2)
+  title           String
+  notes           String?      @db.Text
+  itemsJson       String?      @db.Text
+  source          String       @default("manual") // "manual" | "receipt_scan" | "notification" | "recurring"
+  status          String       @default("confirmed") // "confirmed" | "needs_review"
+  rawText         String?      @db.Text
+  idempotencyHash String?      @unique
+  transactionDate DateTime     @default(now())
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  debtPayment     DebtPayment?
+}
+
+model RecurringTransaction {
+  id               String    @id @default(uuid())
+  walletId         String
+  wallet           Wallet    @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  categoryId       String?
+  category         Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  type             String    // "income" | "expense"
+  amount           Decimal   @db.Decimal(15, 2)
+  title            String
+  frequency        String    // "daily" | "weekly" | "monthly" | "yearly"
+  nextRunDate      DateTime
+  lastProcessedKey String?
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model DebtRecord {
+  id          String        @id @default(uuid())
+  personName  String
+  type        String        // "payable" | "receivable"
+  totalAmount Decimal       @db.Decimal(15, 2)
+  paidAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  dueDate     DateTime?
+  notes       String?       @db.Text
+  status      String        @default("unpaid") // "unpaid" | "partial" | "paid"
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  payments    DebtPayment[]
+}
+
+model DebtPayment {
+  id            String       @id @default(uuid())
+  debtId        String
+  debt          DebtRecord   @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  amount        Decimal      @db.Decimal(15, 2)
+  paymentDate   DateTime     @default(now())
+  notes         String?      @db.Text
+  createdAt     DateTime     @default(now())
+}
+
+model SavingsGoal {
+  id            String    @id @default(uuid())
+  walletId      String?
+  wallet        Wallet?   @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  name          String
+  targetAmount  Decimal   @db.Decimal(15, 2)
+  currentAmount Decimal   @default(0) @db.Decimal(15, 2)
+  deadline      DateTime?
+  icon          String    @default("target")
+  color         String    @default("#10b981")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model WebhookLog {
+  id          String   @id @default(uuid())
+  appName     String?
+  title       String?
+  rawText     String   @db.Text
+  status      String   // "parsed" | "ignored" | "duplicate" | "error"
+  parsedInfo  String?  @db.Text
+  createdAt   DateTime @default(now())
+}
+
+model AiProvider {
+  id            String    @id @default(uuid())
+  providerName  String    // "gemini" | "groq" | "openrouter" | "custom"
+  modelId       String
+  apiKey        String    @db.Text
+  baseUrl       String?
+  priorityOrder Int       @default(1)
+  isActive      Boolean   @default(true)
+  lastError     String?   @db.Text
+  lastErrorAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}

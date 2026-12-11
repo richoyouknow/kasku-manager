@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KasKu</string>
+    <string name="title_activity_main">KasKu</string>
+    <string name="package_name">com.kasku.financetracker</string>
+    <string name="custom_url_scheme">com.kasku.financetracker</string>
+</resources>

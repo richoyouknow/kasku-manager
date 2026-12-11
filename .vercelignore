@@ -1,0 +1,10 @@
+node_modules
+.next
+android
+capacitor-public
+.env
+.env*.local
+.vercel
+*.tsbuildinfo
+Screenshot_*
+code (1).md
