@@ -3,7 +3,9 @@ package com.kasku.financetracker
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.core.content.pm.PackageInfoCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -11,6 +13,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONObject
 
 @CapacitorPlugin(name = "NotificationBridge")
 class NotificationBridgePlugin : Plugin() {
@@ -21,11 +24,6 @@ class NotificationBridgePlugin : Plugin() {
         val webhookSecret = call.getString("webhookSecret")?.trim()
         val enabled = call.getBoolean("enabled", true) ?: true
 
-        if (endpointUrl.isEmpty()) {
-            call.reject("endpointUrl wajib diisi.")
-            return
-        }
-
         NotificationConfigStore.save(
             context = context,
             endpointUrl = endpointUrl,
@@ -35,6 +33,8 @@ class NotificationBridgePlugin : Plugin() {
 
         val ret = JSObject().apply {
             put("saved", true)
+            put("endpointUrl", NotificationConfigStore.getEndpointUrl(context))
+            put("hasSecret", NotificationConfigStore.getWebhookSecret(context).isNotBlank())
         }
         call.resolve(ret)
     }
@@ -51,6 +51,11 @@ class NotificationBridgePlugin : Plugin() {
             put("hasSecret", NotificationConfigStore.getWebhookSecret(context).isNotBlank())
             put("enabled", NotificationConfigStore.isEnabled(context))
             put("allowedPackages", packages)
+            put("listenerConnected", NotificationConfigStore.isListenerConnected(context))
+            put("lastConnectedAt", NotificationConfigStore.getLastConnectedAt(context))
+            put("lastNotifSummary", NotificationConfigStore.getLastNotifSummary(context))
+            put("lastWebhookStatus", NotificationConfigStore.getLastWebhookStatus(context))
+            put("lastWebhookTime", NotificationConfigStore.getLastWebhookTime(context))
         }
         call.resolve(ret)
     }
@@ -60,8 +65,55 @@ class NotificationBridgePlugin : Plugin() {
         val granted = isNotificationServiceEnabled()
         val ret = JSObject().apply {
             put("granted", granted)
+            put("listenerConnected", NotificationConfigStore.isListenerConnected(context))
         }
         call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun rebindService(call: PluginCall) {
+        val granted = isNotificationServiceEnabled()
+        var requested = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                NotificationListenerService.requestRebind(
+                    ComponentName(context, FinanceNotificationService::class.java)
+                )
+                requested = true
+            } catch (_: Exception) {
+                requested = false
+            }
+        }
+        val ret = JSObject().apply {
+            put("granted", granted)
+            put("requested", requested)
+            put("listenerConnected", NotificationConfigStore.isListenerConnected(context))
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun sendTestWebhook(call: PluginCall) {
+        val payload = JSONObject().apply {
+            put("packageName", "id.co.bankbkemobile.digitalbank")
+            put("appName", "SeaBank")
+            put("title", call.getString("title")?.trim().takeUnless { it.isNullOrEmpty() } ?: "Tes Koneksi Listener Android")
+            put("text", call.getString("text")?.trim().takeUnless { it.isNullOrEmpty() } ?: "Perangkat Android berhasil terhubung ke webhook KasKu.")
+            put("timestamp", System.currentTimeMillis())
+        }
+
+        NotificationConfigStore.recordLastNotifSummary(
+            context,
+            "Tes Android | ${payload.optString("title")}"
+        )
+
+        FinanceNotificationService.sendWebhookPayload(context, "SeaBank", payload) { ok, detail ->
+            val ret = JSObject().apply {
+                put("ok", ok)
+                put("detail", detail)
+            }
+            call.resolve(ret)
+        }
     }
 
     @PluginMethod

@@ -22,11 +22,16 @@ import { formatDisplayDateTimeWIB } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
 import {
   checkNativeNotifPermission,
+  getNativeAppVersion,
   getNativeNotifConfig,
   isAndroidNative,
+  NativeAppVersion,
+  NativeNotifConfig,
   openNativeBatterySettings,
   openNativeNotifSettings,
+  rebindNativeNotifService,
   saveNativeNotifConfig,
+  sendNativeTestWebhook,
 } from "@/lib/native-notif-bridge";
 
 interface WebhookLogItem {
@@ -120,6 +125,11 @@ export default function NotificationSettingsPage() {
   const [hasSavedNativeSecret, setHasSavedNativeSecret] = useState(false);
   const [serviceEnabled, setServiceEnabled] = useState(true);
   const [savingNative, setSavingNative] = useState(false);
+  const [syncingNative, setSyncingNative] = useState(false);
+  const [rebindingNative, setRebindingNative] = useState(false);
+  const [testingNative, setTestingNative] = useState(false);
+  const [nativeVersion, setNativeVersion] = useState<NativeAppVersion | null>(null);
+  const [nativeDiag, setNativeDiag] = useState<NativeNotifConfig | null>(null);
 
   // Simulator state
   const [simAppName, setSimAppName] = useState(PRESET_SAMPLES[0].appName);
@@ -178,11 +188,14 @@ export default function NotificationSettingsPage() {
     }
 
     try {
-      const [cfg, granted] = await Promise.all([
+      const [cfg, granted, ver] = await Promise.all([
         getNativeNotifConfig(),
         checkNativeNotifPermission(),
+        getNativeAppVersion(),
       ]);
       setPermissionGranted(granted);
+      setNativeVersion(ver);
+      setNativeDiag(cfg);
       if (cfg) {
         setEndpointUrl(cfg.endpointUrl || defaultEndpoint);
         setHasSavedNativeSecret(cfg.hasSecret);
@@ -236,6 +249,94 @@ export default function NotificationSettingsPage() {
       );
     } finally {
       setSavingNative(false);
+    }
+  }
+
+  async function handleSyncFromServer() {
+    setError(null);
+    setNotice(null);
+    setSyncingNative(true);
+    try {
+      const res = await fetch("/api/webhooks/device-config", {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json?.error || "Gagal mengambil konfigurasi webhook dari server.");
+        return;
+      }
+      if (!json?.configured || !json?.webhookSecret || !json?.endpointUrl) {
+        setError(
+          "WEBHOOK_SECRET belum dikonfigurasi di environment variables server."
+        );
+        return;
+      }
+      await saveNativeNotifConfig({
+        endpointUrl: json.endpointUrl,
+        webhookSecret: json.webhookSecret,
+        enabled: true,
+      });
+      setWebhookSecret("");
+      await refreshNativeStatus();
+      setNotice(
+        "Endpoint URL & WEBHOOK_SECRET berhasil disinkronkan otomatis ke HP Android."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyinkronkan konfigurasi webhook ke Android."
+      );
+    } finally {
+      setSyncingNative(false);
+    }
+  }
+
+  async function handleRebindListener() {
+    setError(null);
+    setNotice(null);
+    setRebindingNative(true);
+    try {
+      const res = await rebindNativeNotifService();
+      await refreshNativeStatus();
+      if (!res) {
+        setError("Perintah rebind hanya tersedia di aplikasi APK Android.");
+      } else if (!res.granted) {
+        setError(
+          "Izin Notification Access untuk KasKu masih mati di Pengaturan Android."
+        );
+      } else {
+        setNotice(
+          "Permintaan sambung ulang listener Android telah dikirim. Coba tunggu beberapa detik lalu cek status."
+        );
+      }
+    } finally {
+      setRebindingNative(false);
+    }
+  }
+
+  async function handleTestNativeWebhook() {
+    setError(null);
+    setNotice(null);
+    setTestingNative(true);
+    try {
+      const res = await sendNativeTestWebhook();
+      await Promise.all([refreshNativeStatus(), loadLogs()]);
+      if (res.ok) {
+        setNotice(
+          `Tes koneksi langsung dari Android berhasil (${res.detail}). Entri tes tercatat di Webhook Log tanpa mengubah saldo.`
+        );
+      } else {
+        setError(`Tes koneksi dari Android gagal: ${res.detail}`);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menjalankan tes webhook dari Android."
+      );
+    } finally {
+      setTestingNative(false);
     }
   }
 
@@ -384,22 +485,29 @@ export default function NotificationSettingsPage() {
             </div>
           </div>
 
-          <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${
-              isNative
+          <div className="flex flex-wrap items-center gap-2">
+            {isNative && nativeVersion && (
+              <span className="inline-flex shrink-0 items-center rounded-md border border-[#EAECF0] bg-[#F8F9FB] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#374151]">
+                APK v{nativeVersion.versionName} (build {nativeVersion.versionCode})
+              </span>
+            )}
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                isNative
+                  ? permissionGranted
+                    ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                    : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                  : "border-[#EAECF0] bg-[#F8F9FB] text-[#6B7280]"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              {isNative
                 ? permissionGranted
-                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                : "border-[#EAECF0] bg-[#F8F9FB] text-[#6B7280]"
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            {isNative
-              ? permissionGranted
-                ? "Izin Notification Access Aktif"
-                : "Izin Notification Access Belum Aktif"
-              : "Mode Browser Web"}
-          </span>
+                  ? "Izin Notification Access Aktif"
+                  : "Izin Notification Access Belum Aktif"
+                : "Mode Browser Web"}
+            </span>
+          </div>
         </div>
 
         {/* Native Permission & Battery Shortcut Buttons */}
@@ -425,16 +533,132 @@ export default function NotificationSettingsPage() {
           </button>
 
           {isNative && (
-            <button
-              type="button"
-              onClick={refreshNativeStatus}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#EAECF0] bg-[#F8F9FB] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Cek Ulang Izin</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={syncingNative}
+                onClick={handleSyncFromServer}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D9D4FA] bg-[#F3F1FF] px-3.5 py-2 text-xs font-semibold text-[#4C37D6] hover:bg-[#EAE6FF] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncingNative ? "animate-spin" : ""}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  {syncingNative
+                    ? "Menyinkronkan..."
+                    : "Sinkronkan Otomatis dari Server"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={rebindingNative}
+                onClick={handleRebindListener}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FB] disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {rebindingNative
+                    ? "Menyambung..."
+                    : "Sambungkan Ulang Listener"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={testingNative}
+                onClick={handleTestNativeWebhook}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-semibold text-[#047857] hover:bg-[#D1FAE5] disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {testingNative ? "Mengirim..." : "Tes Kirim dari Android"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={refreshNativeStatus}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#EAECF0] bg-[#F8F9FB] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Cek Ulang Status</span>
+              </button>
+            </>
           )}
         </div>
+
+        {/* Android Live Diagnostics */}
+        {isNative && (
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-[#EAECF0] bg-[#F8F9FB] p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Status Listener Sistem
+              </p>
+              <p
+                className={`mt-0.5 font-semibold ${
+                  nativeDiag?.listenerConnected
+                    ? "text-[#047857]"
+                    : permissionGranted
+                    ? "text-[#B45309]"
+                    : "text-[#C2410C]"
+                }`}
+              >
+                {nativeDiag?.listenerConnected
+                  ? "Terhubung Aktif"
+                  : permissionGranted
+                  ? "Izin Aktif (Perlu Rebind / Restart HP)"
+                  : "Izin Belum Aktif"}
+              </p>
+              {nativeDiag?.lastConnectedAt ? (
+                <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                  Terhubung:{" "}
+                  {formatDisplayDateTimeWIB(new Date(nativeDiag.lastConnectedAt))}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Secret &amp; Endpoint di HP
+              </p>
+              <p
+                className={`mt-0.5 font-semibold ${
+                  hasSavedNativeSecret ? "text-[#047857]" : "text-[#C2410C]"
+                }`}
+              >
+                {hasSavedNativeSecret
+                  ? "Secret Tersimpan Siap Kirim"
+                  : "Secret Kosong (Klik Sinkronkan)"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Notifikasi Terakhir Terbaca
+              </p>
+              <p className="mt-0.5 truncate font-medium text-[#111827]">
+                {nativeDiag?.lastNotifSummary || "Belum ada notifikasi bank masuk"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Status Kirim Webhook Terakhir
+              </p>
+              <p className="mt-0.5 truncate font-medium text-[#111827]">
+                {nativeDiag?.lastWebhookStatus || "Belum pernah mengirim"}
+              </p>
+              {nativeDiag?.lastWebhookTime ? (
+                <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                  {formatDisplayDateTimeWIB(new Date(nativeDiag.lastWebhookTime))}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        )}
 
         {/* SharedPreferences Config Form */}
         <form
@@ -532,8 +756,17 @@ export default function NotificationSettingsPage() {
               <strong>Tidak Dibatasi (No Restrictions / Unrestricted)</strong>.
             </li>
             <li>
+              Jika tombol sakelar Notification Access redup / diblokir di Android
+              13 ke atas karena APK dipasang di luar Play Store, buka{" "}
+              <strong>Setelan &rarr; Aplikasi &rarr; KasKu</strong>, ketuk ikon
+              titik tiga (&#8942;) di kanan atas, lalu pilih{" "}
+              <strong>Izinkan setelan terbatas (Allow restricted settings)</strong>{" "}
+              terlebih dahulu.
+            </li>
+            <li>
               Pada HP Xiaomi (MIUI/HyperOS), Oppo, atau Vivo, aktifkan juga opsi{" "}
-              <strong>Autostart / Mulai Otomatis</strong> di Info Aplikasi KasKu.
+              <strong>Autostart / Mulai Otomatis</strong> dan kunci aplikasi di
+              Recent Apps agar layanan notifikasi tidak dimatikan sistem.
             </li>
           </ol>
         </div>

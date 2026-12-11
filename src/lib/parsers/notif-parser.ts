@@ -34,7 +34,9 @@ export interface ParsedNotifResult {
 
 export const BANK_PACKAGE_LABELS: Record<string, string> = {
   "com.bca": "BCA",
+  "com.bca.mybca": "BCA",
   "com.bca.mybca.omni.android": "BCA",
+  "com.bcadigital.blu": "blu BCA",
   "id.bmri.livin": "Mandiri",
   "com.bankmandiri.mandirionline": "Mandiri",
   "id.co.bri.brimo": "BRI",
@@ -43,10 +45,20 @@ export const BANK_PACKAGE_LABELS: Record<string, string> = {
   "id.co.bankbkemobile.digitalbank": "SeaBank",
   "com.gojek.app": "GoPay",
   "com.gojek.gopay": "GoPay",
+  "com.gojek.gopaymerchant": "GoPay",
   "ovo.id": "OVO",
   "id.dana": "DANA",
   "com.shopee.id": "ShopeePay",
   "com.shopeepay.id": "ShopeePay",
+  "com.jago.digitalBanking": "Bank Jago",
+  "com.bsm.activity2": "BSI",
+  "id.co.bankbsi.byond": "BSI",
+  "com.btpn.dc": "Jenius",
+  "com.bnc.finance": "Bank Neo",
+  "id.co.cimbniaga.mobile.android": "CIMB Niaga",
+  "id.flip": "Flip",
+  "net.myinfosys.PermataMobileX": "Permata",
+  "com.ocbc.mobile": "OCBC",
 };
 
 const EWALLET_APPS = new Set(["GoPay", "OVO", "DANA", "ShopeePay"]);
@@ -59,19 +71,21 @@ const PROMO_ONLY_PATTERNS = [
 ];
 
 const COMPLETED_TX_MARKERS =
-  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|dikreditkan|transaksi\s+(?:qris|berhasil|sebesar)|transfer\s+(?:dari|ke|masuk|keluar)|pembayaran|pembelian|top\s*up\s+(?:berhasil|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai)\b/i;
+  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|dikreditkan|kamu\s+(?:berhasil|menerima)|transaksi\s+(?:qris|berhasil|sebesar|masuk|keluar)|transfer\s+(?:dari|ke|masuk|keluar)|pembayaran|pembelian|top\s*up\s+(?:berhasil|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai)\b/i;
 
 const INCOME_PATTERNS = [
-  /\b(dana\s+masuk|uang\s+masuk|saldo\s+masuk|transfer\s+masuk|kredit\s+sebesar|dikreditkan|mutasi\s+kredit)\b/i,
-  /\b(anda\s+menerima|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
+  /\b(dana\s+masuk|uang\s+masuk|saldo\s+masuk|transfer\s+masuk|transaksi\s+masuk|kredit\s+sebesar|dikreditkan|mutasi\s+kredit)\b/i,
+  /\b(anda\s+menerima|kamu\s+(?:berhasil\s+)?menerima|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
   /\b(transfer\s+dari|kiriman\s+dari|masuk\s+dari|masuk\s+ke\s+rekening|masuk\s+ke\s+saldo)\b/i,
   /\b(bunga\s+tabungan|refund\s+berhasil|pengembalian\s+dana|pencairan\s+dana)\b/i,
+  /(?:^|[\s(])\+\s*(?:rp\.?|idr)\b/i,
 ];
 
 const EXPENSE_PATTERNS = [
-  /\b(pembayaran|berhasil\s+dibayar|dibayar\s+ke|dibayarkan|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+ke|qris\s+di)\b/i,
-  /\b(transfer\s+ke|transfer\s+keluar|dana\s+keluar|uang\s+keluar|terdebit|debit\s+sebesar|mutasi\s+debit)\b/i,
-  /\b(kirim\s+(?:uang|dana)\s+ke|berhasil\s+mengirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit)\b/i,
+  /\b(pembayaran|pembayaran\s+qris|berhasil\s+dibayar|dibayar\s+ke|dibayarkan|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+ke|qris\s+di)\b/i,
+  /\b(transfer\s+ke|kamu\s+berhasil\s+transfer|transfer\s+keluar|dana\s+keluar|uang\s+keluar|transaksi\s+keluar|terdebit|debit\s+sebesar|mutasi\s+debit)\b/i,
+  /\b(kirim\s+(?:uang|dana)\s+ke|berhasil\s+mengirim|berhasil\s+dikirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit)\b/i,
+  /(?:^|[\s(])-\s*(?:rp\.?|idr)\b/i,
 ];
 
 /**
@@ -80,7 +94,7 @@ const EXPENSE_PATTERNS = [
  */
 export function stripBalanceClauses(text: string): string {
   return text.replace(
-    /\b(?:saldo\s+akhir|sisa\s+saldo|saldo\s+tersedia|saldo\s+efektif|saldo\s+sekarang|saldo\s+anda|ending\s+balance|available\s+balance|remaining\s+balance)\b[^;\n.]*(?:[.;\n]|$)/gi,
+    /\b(?:saldo\s+akhir|sisa\s+saldo|saldo\s+tersedia|saldo\s+efektif|saldo\s+sekarang|saldo\s+anda|ending\s+balance|available\s+balance|remaining\s+balance)\b(?:\s*[:=])?\s*(?:(?:rp\.?|idr)\s*\d+(?:[.,]\d+)*(?:,-)?|[^\n;]*?)(?=\s*\.(?:\s|$)|[;\n]|$)/gi,
     " "
   );
 }
@@ -126,6 +140,7 @@ function resolveAppLabel(input: NotifInput, combinedText: string): string {
   }
 
   const detectRules: Array<[RegExp, string]> = [
+    [/\b(blu\s*bca|bcadigital)\b/i, "blu BCA"],
     [/\b(mybca|m-?bca|bca)\b/i, "BCA"],
     [/\b(livin|mandiri)\b/i, "Mandiri"],
     [/\b(brimo|bri)\b/i, "BRI"],
@@ -135,6 +150,14 @@ function resolveAppLabel(input: NotifInput, combinedText: string): string {
     [/\b(ovo)\b/i, "OVO"],
     [/\b(dana)\b/i, "DANA"],
     [/\b(shopeepay|shopee)\b/i, "ShopeePay"],
+    [/\b(bank\s+jago|jago)\b/i, "Bank Jago"],
+    [/\b(bsi|byond|bank\s+syariah\s+indonesia)\b/i, "BSI"],
+    [/\b(jenius|btpn)\b/i, "Jenius"],
+    [/\b(bank\s+neo|neobank|bnc)\b/i, "Bank Neo"],
+    [/\b(cimb\s*niaga|octo\s*mobile|cimb)\b/i, "CIMB Niaga"],
+    [/\b(flip)\b/i, "Flip"],
+    [/\b(permata(?:mobile|x)?)\b/i, "Permata"],
+    [/\b(ocbc|one\s+mobile)\b/i, "OCBC"],
   ];
 
   for (const [pattern, label] of detectRules) {
@@ -197,7 +220,7 @@ function extractTransactionTitle(
       prefix: "Transfer ke ",
     },
     {
-      regex: /\b(?:transfer|dana\s+masuk|menerima(?:\s+dana|\s+transfer)?)\s+(?:sebesar\s+(?:rp\.?|idr)\s*[\d.,]+\s+)?dari\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|no\.?|rek)|\s*-|[.,;\n]|$)/i,
+      regex: /\b(?:transfer|dana\s+masuk|uang\s+masuk|menerima(?:\s+dana|\s+transfer)?)\s+(?:(?:sebesar\s+)?(?:rp\.?|idr)\s*[\d.,]+\s+)?dari\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|no\.?|rek)|\s*-|[.,;\n]|$)/i,
       prefix: "Transfer dari ",
     },
     {

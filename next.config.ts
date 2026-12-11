@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const buildId =
   process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
   process.env.VERCEL_DEPLOYMENT_ID ||
-  `local-${Date.now()}`;
+  "dev";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,

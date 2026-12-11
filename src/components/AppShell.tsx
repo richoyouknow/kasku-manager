@@ -43,7 +43,12 @@ import {
   fetchJsonCached,
   getCachedApi,
 } from "@/lib/client-cache";
-import { getNativeAppVersion } from "@/lib/native-notif-bridge";
+import {
+  getNativeAppVersion,
+  getNativeNotifConfig,
+  isAndroidNative,
+  saveNativeNotifConfig,
+} from "@/lib/native-notif-bridge";
 import { TransactionDTO, TransactionType } from "@/lib/types";
 import { TransactionFormModal } from "@/components/TransactionFormModal";
 
@@ -217,26 +222,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           } | null;
         };
 
-        if (
+        const isWebOutdated = Boolean(
           json.webBuildId &&
-          currentBuildId !== "dev" &&
-          !currentBuildId.startsWith("local-") &&
-          json.webBuildId !== "dev" &&
-          json.webBuildId !== currentBuildId
-        ) {
-          setWebUpdateAvailable(true);
-        }
+            currentBuildId !== "dev" &&
+            !currentBuildId.startsWith("local-") &&
+            json.webBuildId !== "dev" &&
+            json.webBuildId !== currentBuildId
+        );
+        setWebUpdateAvailable(isWebOutdated);
 
-        if (
+        const isApkOutdated = Boolean(
           nativeVer &&
-          json.latestApk?.versionCode &&
-          json.latestApk.downloadUrl &&
-          json.latestApk.versionCode > nativeVer.versionCode
-        ) {
+            json.latestApk?.versionCode &&
+            json.latestApk.downloadUrl &&
+            json.latestApk.versionCode > nativeVer.versionCode
+        );
+
+        if (isApkOutdated && json.latestApk?.downloadUrl) {
           setApkUpdate({
-            versionName: json.latestApk.versionName || String(json.latestApk.versionCode),
+            versionName:
+              json.latestApk.versionName || String(json.latestApk.versionCode),
             downloadUrl: json.latestApk.downloadUrl,
           });
+        } else {
+          setApkUpdate(null);
+        }
+
+        if (!isWebOutdated && !isApkOutdated) {
+          setDismissedUpdate(false);
         }
       } catch {
         // Silent fallback when offline
@@ -253,6 +266,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
+  // Auto-sync Android NotificationListener endpoint & secret from authenticated server
+  useEffect(() => {
+    if (!isAndroidNative()) return;
+    let cancelled = false;
+
+    async function syncAndroidWebhookConfig() {
+      try {
+        const cfg = await getNativeNotifConfig();
+        if (cancelled || !cfg) return;
+
+        const currentOrigin =
+          typeof window !== "undefined" ? window.location.origin : "";
+        const expectedEndpoint = currentOrigin
+          ? `${currentOrigin}/api/webhook/notif`
+          : "";
+        const isLocalEndpoint =
+          !cfg.endpointUrl ||
+          cfg.endpointUrl.includes("localhost") ||
+          cfg.endpointUrl.includes("127.0.0.1") ||
+          cfg.endpointUrl.includes("10.0.2.2");
+
+        const needsEndpointUpdate =
+          Boolean(expectedEndpoint) &&
+          !expectedEndpoint.includes("localhost") &&
+          !expectedEndpoint.includes("127.0.0.1") &&
+          cfg.endpointUrl !== expectedEndpoint;
+
+        if (!cfg.hasSecret || isLocalEndpoint || needsEndpointUpdate) {
+          const res = await fetch("/api/webhooks/device-config", {
+            cache: "no-store",
+          });
+          if (!res.ok || cancelled) return;
+          const serverCfg = (await res.json()) as {
+            endpointUrl?: string;
+            webhookSecret?: string;
+            configured?: boolean;
+          };
+          if (
+            serverCfg.configured &&
+            serverCfg.webhookSecret &&
+            serverCfg.endpointUrl &&
+            !cancelled
+          ) {
+            await saveNativeNotifConfig({
+              endpointUrl: serverCfg.endpointUrl,
+              webhookSecret: serverCfg.webhookSecret,
+              enabled: cfg.enabled ?? true,
+            });
+          }
+        }
+      } catch {
+        // Non-blocking native config sync
+      }
+    }
+
+    syncAndroidWebhookConfig();
+    return () => {
+      cancelled = true;
     };
   }, []);
 

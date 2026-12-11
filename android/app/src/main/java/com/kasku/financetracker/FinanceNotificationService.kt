@@ -1,6 +1,10 @@
 package com.kasku.financetracker
 
 import android.app.Notification
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -24,10 +28,132 @@ class FinanceNotificationService : NotificationListenerService() {
         private val httpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .build()
         }
+
+        fun sendWebhookPayload(
+            context: Context,
+            appLabel: String,
+            payload: JSONObject,
+            onComplete: ((Boolean, String) -> Unit)? = null
+        ) {
+            val appCtx = context.applicationContext
+            val endpointUrl = NotificationConfigStore.getEndpointUrl(appCtx)
+            val webhookSecret = NotificationConfigStore.getWebhookSecret(appCtx)
+
+            if (endpointUrl.isBlank() || webhookSecret.isBlank()) {
+                val msg = "WEBHOOK_SECRET belum tersimpan di aplikasi Android."
+                Log.w(TAG, msg)
+                NotificationConfigStore.recordWebhookResult(appCtx, "Gagal: $msg")
+                onComplete?.invoke(false, msg)
+                return
+            }
+
+            val payloadJson = payload.toString()
+
+            fun executeAttempt(attempt: Int) {
+                val request = Request.Builder()
+                    .url(endpointUrl)
+                    .addHeader("Authorization", "Bearer $webhookSecret")
+                    .addHeader("Content-Type", "application/json")
+                    .post(payloadJson.toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                httpClient.newCall(request).enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (attempt < 2) {
+                            Log.w(TAG, "Percobaan $attempt gagal untuk $appLabel, mengulang: ${e.message}")
+                            executeAttempt(attempt + 1)
+                            return
+                        }
+                        val errMsg = "Error jaringan: ${e.message ?: "timeout"}"
+                        Log.e(TAG, "Gagal mengirim notifikasi $appLabel ke webhook: $errMsg")
+                        NotificationConfigStore.recordWebhookResult(appCtx, errMsg)
+                        onComplete?.invoke(false, errMsg)
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.use { res ->
+                            val code = res.code
+                            val bodyPreview = res.body?.string().orEmpty().trim().take(140)
+                            if (!res.isSuccessful && code >= 500 && attempt < 2) {
+                                Log.w(TAG, "HTTP $code untuk $appLabel, mencoba ulang...")
+                                executeAttempt(attempt + 1)
+                                return
+                            }
+
+                            val statusText = if (bodyPreview.isNotEmpty()) {
+                                "HTTP $code: $bodyPreview"
+                            } else {
+                                "HTTP $code (${res.message})"
+                            }
+                            Log.d(TAG, "Webhook $appLabel selesai -> $statusText")
+                            NotificationConfigStore.recordWebhookResult(appCtx, statusText)
+                            onComplete?.invoke(res.isSuccessful, statusText)
+                        }
+                    }
+                })
+            }
+
+            executeAttempt(1)
+        }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        NotificationConfigStore.recordListenerConnected(applicationContext, true)
+        Log.i(TAG, "NotificationListenerService terhubung ke sistem Android.")
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        NotificationConfigStore.recordListenerConnected(applicationContext, false)
+        Log.w(TAG, "NotificationListenerService terputus, meminta rebind...")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(ComponentName(this, FinanceNotificationService::class.java))
+            } catch (e: Exception) {
+                Log.e(TAG, "Gagal memanggil requestRebind: ${e.message}")
+            }
+        }
+    }
+
+    private fun extractBodyText(extras: Bundle, notification: Notification): String {
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
+        val shortText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+            .orEmpty()
+
+        val parts = linkedSetOf<String>()
+        if (bigText.isNotEmpty()) {
+            parts.add(bigText)
+        } else if (shortText.isNotEmpty()) {
+            parts.add(shortText)
+        }
+
+        if (lines.isNotEmpty()) {
+            val joinedLines = lines.joinToString(" | ")
+            if (joinedLines.isNotEmpty() && parts.none { it.contains(joinedLines) }) {
+                parts.add(joinedLines)
+            }
+        }
+
+        if (subText.isNotEmpty() && parts.none { it.contains(subText) }) {
+            parts.add(subText)
+        }
+
+        if (parts.isEmpty()) {
+            val ticker = notification.tickerText?.toString()?.trim().orEmpty()
+            if (ticker.isNotEmpty()) {
+                parts.add(ticker)
+            }
+        }
+
+        return parts.joinToString(" - ").trim()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -41,29 +167,22 @@ class FinanceNotificationService : NotificationListenerService() {
         }
 
         val notification = sbn.notification ?: return
-        // Abaikan notifikasi ongoing atau ringkasan grup untuk mencegah kirim ganda
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 
         val extras = notification.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val shortText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-
-        val bodyText = when {
-            bigText.isNotEmpty() -> bigText
-            shortText.isNotEmpty() -> shortText
-            else -> ""
-        }
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.trim()
+            ?: ""
+        val bodyText = extractBodyText(extras, notification)
 
         if (title.isEmpty() && bodyText.isEmpty()) return
 
-        val endpointUrl = NotificationConfigStore.getEndpointUrl(applicationContext)
-        val webhookSecret = NotificationConfigStore.getWebhookSecret(applicationContext)
-        if (endpointUrl.isBlank() || webhookSecret.isBlank()) {
-            Log.w(TAG, "Endpoint URL atau WEBHOOK_SECRET belum diatur di SharedPreferences.")
-            return
-        }
+        NotificationConfigStore.recordListenerConnected(applicationContext, true)
+        NotificationConfigStore.recordLastNotifSummary(
+            applicationContext,
+            "$appLabel | ${listOf(title, bodyText).filter { it.isNotEmpty() }.joinToString(" - ")}"
+        )
 
         val payload = JSONObject().apply {
             put("packageName", packageName)
@@ -73,24 +192,6 @@ class FinanceNotificationService : NotificationListenerService() {
             put("timestamp", sbn.postTime)
         }
 
-        val request = Request.Builder()
-            .url(endpointUrl)
-            .addHeader("Authorization", "Bearer $webhookSecret")
-            .addHeader("Content-Type", "application/json")
-            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-        // Pengiriman HTTP asinkron agar tidak memblokir thread sistem Android
-        httpClient.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                Log.e(TAG, "Gagal mengirim notifikasi $appLabel ke webhook: ${e.message}")
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    Log.d(TAG, "Webhook $appLabel selesai dengan HTTP ${it.code}")
-                }
-            }
-        })
+        sendWebhookPayload(applicationContext, appLabel, payload)
     }
 }

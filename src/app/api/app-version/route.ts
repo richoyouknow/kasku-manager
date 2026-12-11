@@ -63,11 +63,7 @@ async function fetchGithubLatestApk(): Promise<LatestApkInfo | null> {
 }
 
 export async function GET() {
-  const webBuildId =
-    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
-    process.env.VERCEL_DEPLOYMENT_ID ||
-    process.env.NEXT_PUBLIC_APP_BUILD_ID ||
-    "dev";
+  const webBuildId = process.env.NEXT_PUBLIC_APP_BUILD_ID || "dev";
 
   const envCode = Number(process.env.LATEST_APK_VERSION_CODE || "");
   const envName = process.env.LATEST_APK_VERSION_NAME?.trim() || null;
