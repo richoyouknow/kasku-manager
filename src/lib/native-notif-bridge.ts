@@ -13,6 +13,10 @@ export interface NativeNotifConfig {
   lastWebhookStatus?: string;
   lastWebhookTime?: number;
   recentPackages?: string[];
+  pendingQueueCount?: number;
+  keepAliveEnabled?: boolean;
+  keepAliveRunning?: boolean;
+  postNotificationsGranted?: boolean;
 }
 
 export interface NativeAppVersion {
@@ -53,6 +57,13 @@ export interface NotificationBridgePlugin {
   openNotificationSettings(): Promise<{ opened: boolean }>;
   openBatterySettings(): Promise<{ opened: boolean }>;
   getAppVersion(): Promise<NativeAppVersion>;
+  setKeepAlive(options: { enabled: boolean }): Promise<{
+    enabled: boolean;
+    running: boolean;
+    postNotificationsGranted?: boolean;
+  }>;
+  flushQueue(): Promise<{ queued: number; triggered: boolean }>;
+  requestPostNotifications(): Promise<{ requested: boolean; granted: boolean }>;
   canInstallPackages(): Promise<{ granted: boolean }>;
   downloadAndInstallApk(options: {
     url: string;
@@ -136,6 +147,80 @@ export async function getNativeAppVersion(): Promise<NativeAppVersion | null> {
     return await NotificationBridge.getAppVersion();
   } catch {
     return null;
+  }
+}
+
+export async function setNativeKeepAlive(enabled: boolean): Promise<{
+  supported: boolean;
+  enabled: boolean;
+  running: boolean;
+  postNotificationsGranted?: boolean;
+}> {
+  if (!isAndroidNative()) {
+    return { supported: false, enabled: false, running: false };
+  }
+  try {
+    const res = await NotificationBridge.setKeepAlive({ enabled });
+    return {
+      supported: true,
+      enabled: Boolean(res?.enabled),
+      running: Boolean(res?.running),
+      postNotificationsGranted: res?.postNotificationsGranted,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      /unimplemented|not implemented|does not exist|no such method/i.test(msg)
+    ) {
+      return { supported: false, enabled: false, running: false };
+    }
+    throw err;
+  }
+}
+
+export async function flushNativeWebhookQueue(): Promise<{
+  supported: boolean;
+  queued: number;
+  triggered: boolean;
+}> {
+  if (!isAndroidNative()) {
+    return { supported: false, queued: 0, triggered: false };
+  }
+  try {
+    const res = await NotificationBridge.flushQueue();
+    return {
+      supported: true,
+      queued: Number(res?.queued ?? 0),
+      triggered: Boolean(res?.triggered),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      /unimplemented|not implemented|does not exist|no such method/i.test(msg)
+    ) {
+      return { supported: false, queued: 0, triggered: false };
+    }
+    throw err;
+  }
+}
+
+export async function requestNativePostNotifications(): Promise<{
+  supported: boolean;
+  requested: boolean;
+  granted: boolean;
+}> {
+  if (!isAndroidNative()) {
+    return { supported: false, requested: false, granted: false };
+  }
+  try {
+    const res = await NotificationBridge.requestPostNotifications();
+    return {
+      supported: true,
+      requested: Boolean(res?.requested),
+      granted: Boolean(res?.granted),
+    };
+  } catch {
+    return { supported: false, requested: false, granted: false };
   }
 }
 

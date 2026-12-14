@@ -22,6 +22,7 @@ import { formatDisplayDateTimeWIB } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
 import {
   checkNativeNotifPermission,
+  flushNativeWebhookQueue,
   getNativeAppVersion,
   getNativeNotifConfig,
   isAndroidNative,
@@ -30,8 +31,10 @@ import {
   openNativeBatterySettings,
   openNativeNotifSettings,
   rebindNativeNotifService,
+  requestNativePostNotifications,
   saveNativeNotifConfig,
   sendNativeTestWebhook,
+  setNativeKeepAlive,
 } from "@/lib/native-notif-bridge";
 
 interface WebhookLogItem {
@@ -128,6 +131,8 @@ export default function NotificationSettingsPage() {
   const [syncingNative, setSyncingNative] = useState(false);
   const [rebindingNative, setRebindingNative] = useState(false);
   const [testingNative, setTestingNative] = useState(false);
+  const [togglingKeepAlive, setTogglingKeepAlive] = useState(false);
+  const [flushingQueue, setFlushingQueue] = useState(false);
   const [nativeVersion, setNativeVersion] = useState<NativeAppVersion | null>(null);
   const [nativeDiag, setNativeDiag] = useState<NativeNotifConfig | null>(null);
 
@@ -337,6 +342,74 @@ export default function NotificationSettingsPage() {
       );
     } finally {
       setTestingNative(false);
+    }
+  }
+
+  async function handleToggleKeepAlive() {
+    setError(null);
+    setNotice(null);
+    setTogglingKeepAlive(true);
+    try {
+      const nextEnabled = !(nativeDiag?.keepAliveEnabled ?? true);
+      if (nextEnabled && nativeDiag?.postNotificationsGranted === false) {
+        await requestNativePostNotifications();
+      }
+      const res = await setNativeKeepAlive(nextEnabled);
+      await refreshNativeStatus();
+      if (!res.supported) {
+        setError(
+          "Fitur penjaga latar belakang membutuhkan APK KasKu v2.6.0 atau lebih baru."
+        );
+      } else if (res.enabled) {
+        setNotice(
+          res.running
+            ? "Penjaga latar belakang (Foreground Service) aktif menjaga listener tetap hidup."
+            : "Penjaga latar belakang diaktifkan. Pastikan izin Notification Access sudah menyala."
+        );
+      } else {
+        setNotice("Penjaga latar belakang (Foreground Service) dimatikan.");
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengubah status penjaga latar belakang."
+      );
+    } finally {
+      setTogglingKeepAlive(false);
+    }
+  }
+
+  async function handleFlushQueue() {
+    setError(null);
+    setNotice(null);
+    setFlushingQueue(true);
+    try {
+      const res = await flushNativeWebhookQueue();
+      if (!res.supported) {
+        setError(
+          "Fitur antrean WorkManager membutuhkan APK KasKu v2.6.0 atau lebih baru."
+        );
+        return;
+      }
+      if (res.queued === 0) {
+        await refreshNativeStatus();
+        setNotice("Antrean lokal HP sudah kosong, semua notifikasi sudah terkirim.");
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await Promise.all([refreshNativeStatus(), loadLogs()]);
+      setNotice(
+        `Pengiriman ulang ${res.queued} notifikasi dari antrean lokal telah dijalankan.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengirim ulang antrean webhook dari HP."
+      );
+    } finally {
+      setFlushingQueue(false);
     }
   }
 
@@ -580,6 +653,36 @@ export default function NotificationSettingsPage() {
 
               <button
                 type="button"
+                disabled={togglingKeepAlive}
+                onClick={handleToggleKeepAlive}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FB] disabled:opacity-50"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {togglingKeepAlive
+                    ? "Memproses..."
+                    : (nativeDiag?.keepAliveEnabled ?? true)
+                    ? "Matikan Penjaga Latar Belakang"
+                    : "Aktifkan Penjaga Latar Belakang"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={flushingQueue}
+                onClick={handleFlushQueue}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FB] disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {flushingQueue
+                    ? "Mengirim Ulang..."
+                    : `Kirim Ulang Antrean (${nativeDiag?.pendingQueueCount ?? 0})`}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={refreshNativeStatus}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#EAECF0] bg-[#F8F9FB] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6]"
               >
@@ -656,6 +759,41 @@ export default function NotificationSettingsPage() {
                   {formatDisplayDateTimeWIB(new Date(nativeDiag.lastWebhookTime))}
                 </p>
               ) : null}
+            </div>
+
+            <div className="sm:col-span-2">
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Penjaga Latar Belakang (Foreground Service)
+              </p>
+              <p
+                className={`mt-0.5 font-semibold ${
+                  nativeDiag?.keepAliveRunning
+                    ? "text-[#047857]"
+                    : nativeDiag?.keepAliveEnabled === false
+                    ? "text-[#6B7280]"
+                    : "text-[#B45309]"
+                }`}
+              >
+                {nativeDiag?.keepAliveRunning
+                  ? "Aktif (Anti-Kill)"
+                  : nativeDiag?.keepAliveEnabled === false
+                  ? "Nonaktif"
+                  : "Siaga (Aktif saat izin menyala)"}
+              </p>
+              {nativeDiag?.postNotificationsGranted === false && (
+                <p className="mt-0.5 text-[11px] text-[#B45309]">
+                  Izin notifikasi Android 13+ belum aktif untuk menampilkan ikon penjaga.
+                </p>
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <p className="text-[11px] font-medium text-[#6B7280]">
+                Antrean Lokal (WorkManager)
+              </p>
+              <p className="mt-0.5 font-semibold tabular-nums text-[#111827]">
+                {nativeDiag?.pendingQueueCount ?? 0} menunggu kirim
+              </p>
             </div>
 
             {nativeDiag?.recentPackages && nativeDiag.recentPackages.length > 0 && (

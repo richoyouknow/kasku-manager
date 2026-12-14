@@ -45,6 +45,7 @@ import {
 } from "@/lib/client-cache";
 import {
   downloadAndInstallNativeApk,
+  flushNativeWebhookQueue,
   getNativeAppVersion,
   getNativeNotifConfig,
   isAndroidNative,
@@ -285,6 +286,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
         checkForUpdates();
+        if (isAndroidNative()) {
+          flushNativeWebhookQueue().catch(() => {});
+        }
       }
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -343,6 +347,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               enabled: cfg.enabled ?? true,
             });
           }
+        }
+        if (!cancelled) {
+          await flushNativeWebhookQueue().catch(() => {});
         }
       } catch {
         // Non-blocking native config sync

@@ -1,7 +1,9 @@
 package com.kasku.financetracker
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
+import android.provider.Settings
 
 object NotificationConfigStore {
     private const val PREFS_NAME = "kasku_notif_config"
@@ -14,6 +16,7 @@ object NotificationConfigStore {
     private const val KEY_LAST_WEBHOOK_STATUS = "last_webhook_status"
     private const val KEY_LAST_WEBHOOK_TIME = "last_webhook_time"
     private const val KEY_RECENT_PACKAGES = "recent_notif_packages"
+    private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"
 
     const val DEFAULT_ENDPOINT_URL = "https://kasku-manager.vercel.app/api/webhook/notif"
 
@@ -140,5 +143,30 @@ object NotificationConfigStore {
     fun getRecentPackages(context: Context): List<String> {
         val raw = prefs(context).getString(KEY_RECENT_PACKAGES, "") ?: ""
         return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun setKeepAliveEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
+    }
+
+    fun isKeepAliveEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_KEEP_ALIVE_ENABLED, true)
+    }
+
+    fun isNotificationServiceEnabled(context: Context): Boolean {
+        val enabledListeners = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners"
+        ) ?: return false
+
+        val expectedComponent = ComponentName(
+            context,
+            FinanceNotificationService::class.java
+        ).flattenToString()
+
+        return enabledListeners.split(":").any { entry ->
+            entry.equals(expectedComponent, ignoreCase = true) ||
+                entry.contains(context.packageName, ignoreCase = true)
+        }
     }
 }

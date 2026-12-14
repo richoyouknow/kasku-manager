@@ -1,11 +1,15 @@
 package com.kasku.financetracker
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import com.getcapacitor.JSArray
@@ -50,6 +54,11 @@ class NotificationBridgePlugin : Plugin() {
             webhookSecret = webhookSecret,
             enabled = enabled
         )
+        ListenerWatchdogWorker.schedule(context)
+        NotificationKeepAliveService.syncState(context)
+        if (NotificationQueueStore.size(context) > 0) {
+            WebhookSyncWorker.enqueueNow(context)
+        }
 
         val ret = JSObject().apply {
             put("saved", true)
@@ -81,8 +90,84 @@ class NotificationBridgePlugin : Plugin() {
             put("lastNotifSummary", NotificationConfigStore.getLastNotifSummary(context))
             put("lastWebhookStatus", NotificationConfigStore.getLastWebhookStatus(context))
             put("lastWebhookTime", NotificationConfigStore.getLastWebhookTime(context))
+            put("pendingQueueCount", NotificationQueueStore.size(context))
+            put("keepAliveEnabled", NotificationConfigStore.isKeepAliveEnabled(context))
+            put("keepAliveRunning", NotificationKeepAliveService.isRunning)
+            put("postNotificationsGranted", hasPostNotificationsPermission())
         }
         call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun setKeepAlive(call: PluginCall) {
+        val enabled = call.getBoolean("enabled", true) ?: true
+        NotificationConfigStore.setKeepAliveEnabled(context, enabled)
+        ListenerWatchdogWorker.schedule(context)
+        NotificationKeepAliveService.syncState(context)
+
+        val ret = JSObject().apply {
+            put("enabled", NotificationConfigStore.isKeepAliveEnabled(context))
+            put("running", NotificationKeepAliveService.isRunning)
+            put("postNotificationsGranted", hasPostNotificationsPermission())
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun flushQueue(call: PluginCall) {
+        val pendingBefore = NotificationQueueStore.size(context)
+        if (pendingBefore > 0) {
+            WebhookSyncWorker.enqueueNow(context)
+        }
+        val ret = JSObject().apply {
+            put("queued", pendingBefore)
+            put("triggered", pendingBefore > 0)
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun requestPostNotifications(call: PluginCall) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            call.resolve(JSObject().apply {
+                put("requested", false)
+                put("granted", true)
+            })
+            return
+        }
+
+        val alreadyGranted = hasPostNotificationsPermission()
+        if (alreadyGranted) {
+            call.resolve(JSObject().apply {
+                put("requested", false)
+                put("granted", true)
+            })
+            return
+        }
+
+        val currentActivity = activity
+        if (currentActivity != null) {
+            ActivityCompat.requestPermissions(
+                currentActivity,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                9042
+            )
+        } else {
+            try {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                // Ignore settings launch error
+            }
+        }
+
+        call.resolve(JSObject().apply {
+            put("requested", true)
+            put("granted", hasPostNotificationsPermission())
+        })
     }
 
     @PluginMethod
@@ -353,20 +438,17 @@ class NotificationBridgePlugin : Plugin() {
         }.start()
     }
 
-    private fun isNotificationServiceEnabled(): Boolean {
-        val enabledListeners = Settings.Secure.getString(
-            context.contentResolver,
-            "enabled_notification_listeners"
-        ) ?: return false
-
-        val expectedComponent = ComponentName(
-            context,
-            FinanceNotificationService::class.java
-        ).flattenToString()
-
-        return enabledListeners.split(":").any { entry ->
-            entry.equals(expectedComponent, ignoreCase = true) ||
-                entry.contains(context.packageName, ignoreCase = true)
+    private fun hasPostNotificationsPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return true
         }
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isNotificationServiceEnabled(): Boolean {
+        return NotificationConfigStore.isNotificationServiceEnabled(context)
     }
 }

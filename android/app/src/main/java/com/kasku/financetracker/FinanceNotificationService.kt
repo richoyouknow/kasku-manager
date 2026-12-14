@@ -104,6 +104,11 @@ class FinanceNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         NotificationConfigStore.recordListenerConnected(applicationContext, true)
+        ListenerWatchdogWorker.schedule(applicationContext)
+        NotificationKeepAliveService.syncState(applicationContext)
+        if (NotificationQueueStore.size(applicationContext) > 0) {
+            WebhookSyncWorker.enqueueNow(applicationContext)
+        }
         Log.i(TAG, "NotificationListenerService terhubung ke sistem Android.")
     }
 
@@ -207,6 +212,11 @@ class FinanceNotificationService : NotificationListenerService() {
             put("timestamp", sbn.postTime)
         }
 
-        sendWebhookPayload(applicationContext, appLabel, payload)
+        val queueSize = NotificationQueueStore.enqueue(applicationContext, appLabel, payload)
+        NotificationConfigStore.recordWebhookResult(
+            applicationContext,
+            "Masuk antrean ($queueSize item), mengirim $appLabel..."
+        )
+        WebhookSyncWorker.enqueueNow(applicationContext)
     }
 }
