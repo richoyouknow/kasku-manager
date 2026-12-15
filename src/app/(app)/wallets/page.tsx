@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
+import { OptionPicker } from "@/components/OptionPicker";
 import { WalletTypeIcon } from "@/lib/category-icons";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import { formatDateInputWIB } from "@/lib/date";
@@ -648,17 +650,34 @@ export default function WalletsPage() {
                 >
                   Jenis Dompet
                 </label>
-                <select
+                <OptionPicker
                   id="wallet-type"
+                  title="Jenis Dompet"
                   value={type}
-                  onChange={(e) => setType(e.target.value as WalletType)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                >
-                  <option value="cash">Tunai (Cash)</option>
-                  <option value="bank">Rekening Bank</option>
-                  <option value="ewallet">E-Wallet (GoPay, OVO, DANA, dll.)</option>
-                  <option value="credit">Kartu Kredit / PayLater</option>
-                </select>
+                  onChange={(val) => setType(val as WalletType)}
+                  options={[
+                    {
+                      value: "cash",
+                      label: "Tunai (Cash)",
+                      dotColor: "#059669",
+                    },
+                    {
+                      value: "bank",
+                      label: "Rekening Bank",
+                      dotColor: "#2563EB",
+                    },
+                    {
+                      value: "ewallet",
+                      label: "E-Wallet (GoPay, OVO, DANA, dll.)",
+                      dotColor: "#5E48E8",
+                    },
+                    {
+                      value: "credit",
+                      label: "Kartu Kredit / PayLater",
+                      dotColor: "#D97706",
+                    },
+                  ]}
+                />
               </div>
 
               {!editingWallet && (
@@ -840,12 +859,10 @@ export default function WalletsPage() {
                 >
                   Tanggal Penyesuaian (WIB)
                 </label>
-                <input
+                <DatePicker
                   id="reconcile-date"
-                  type="date"
                   value={reconcileDate}
-                  onChange={(e) => setReconcileDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827]"
+                  onChange={setReconcileDate}
                 />
               </div>
 

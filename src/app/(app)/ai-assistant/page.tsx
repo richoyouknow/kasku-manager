@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { MonthPicker } from "@/components/MonthPicker";
 import { formatMonthInputWIB } from "@/lib/date";
 
 interface ChatTurn {
@@ -164,12 +165,12 @@ export default function AiAssistantPage() {
             >
               Bulan Konteks
             </label>
-            <input
+            <MonthPicker
               id="ai-month"
-              type="month"
               value={monthKey}
-              onChange={(e) => setMonthKey(e.target.value || formatMonthInputWIB())}
-              className="min-h-[44px] rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
+              onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+              variant="light"
+              ariaLabel="Pilih bulan konteks AI"
             />
           </div>
 

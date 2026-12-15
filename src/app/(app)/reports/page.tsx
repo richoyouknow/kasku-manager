@@ -6,6 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   RefreshCw,
+  Tag,
 } from "lucide-react";
 import {
   Bar,
@@ -21,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { useAppActions } from "@/components/AppShell";
+import { MonthPicker } from "@/components/MonthPicker";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import { formatMonthInputWIB } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
@@ -83,32 +85,32 @@ export default function ReportsPage() {
     data?.sixMonthSeries.some((p) => p.income > 0 || p.expense > 0) ?? false;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
             Laporan Analitik
           </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
+          <p className="mt-1 hidden text-sm text-[#6B7280] sm:block">
             Sebaran pengeluaran per kategori dan perbandingan arus kas 6 bulan
             terakhir berdasarkan zona waktu WIB.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
           <label
             htmlFor="report-month"
             className="text-xs font-semibold text-[#6B7280]"
           >
-            Bulan Acuan (WIB)
+            Bulan (WIB)
           </label>
-          <input
+          <MonthPicker
             id="report-month"
-            type="month"
             value={monthKey}
-            onChange={(e) => setMonthKey(e.target.value || formatMonthInputWIB())}
-            className="min-h-[44px] rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm font-medium text-[#111827]"
+            onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+            variant="light"
+            ariaLabel="Pilih bulan laporan"
           />
         </div>
       </div>
@@ -142,120 +144,150 @@ export default function ReportsPage() {
         </div>
       ) : data ? (
         <>
-          {/* Comparison Summary Cards */}
+          {/* Comparison Summary Cards (Compact 2-col + Hero on Mobile, 3-col on Desktop) */}
           <section
             aria-label="Perbandingan bulan ini dan bulan lalu"
-            className="grid grid-cols-1 gap-4 md:grid-cols-3"
+            className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4"
           >
-            {/* Pengeluaran + Selisih % vs Bulan Lalu */}
-            <div className="rounded-xl border border-[#EAECF0] bg-white p-5">
-              <p className="text-xs font-semibold text-[#6B7280]">
-                Pengeluaran ({data.monthLabel})
-              </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-[#C2410C]">
-                {formatRupiah(data.currentExpense)}
-              </p>
-              <div className="mt-2 text-xs">
-                {data.expenseDiffPercent !== null ? (
-                  <span
-                    className={`inline-flex items-center gap-1 font-semibold ${
-                      data.expenseDiffAmount > 0
-                        ? "text-[#C2410C]"
-                        : "text-[#047857]"
-                    }`}
-                  >
-                    {data.expenseDiffAmount > 0 ? (
-                      <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <ArrowDownRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                    )}
-                    {data.expenseDiffPercent > 0 ? "+" : ""}
-                    {data.expenseDiffPercent}% dibanding {data.previousMonthLabel} (
-                    {formatRupiah(data.previousExpense)})
-                  </span>
-                ) : (
-                  <span className="text-[#6B7280]">
-                    Belum ada pengeluaran pada {data.previousMonthLabel}
-                  </span>
-                )}
+            {/* Selisih Bersih (Hero top card on mobile, 3rd col on desktop) */}
+            <div className="col-span-2 rounded-2xl border border-[#EAECF0] bg-white p-4 md:order-3 md:col-span-1 md:rounded-xl md:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#6B7280]">
+                  Arus Kas Bersih ({data.monthLabel})
+                </p>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold md:hidden ${
+                    data.currentNet >= 0
+                      ? "bg-[#ECFDF5] text-[#047857]"
+                      : "bg-[#FFF7ED] text-[#C2410C]"
+                  }`}
+                >
+                  {data.currentNet >= 0 ? "Surplus" : "Defisit"}
+                </span>
               </div>
-            </div>
-
-            {/* Pemasukan + Selisih % vs Bulan Lalu */}
-            <div className="rounded-xl border border-[#EAECF0] bg-white p-5">
-              <p className="text-xs font-semibold text-[#6B7280]">
-                Pemasukan ({data.monthLabel})
-              </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-[#047857]">
-                {formatRupiah(data.currentIncome)}
-              </p>
-              <div className="mt-2 text-xs">
-                {data.incomeDiffPercent !== null ? (
-                  <span
-                    className={`inline-flex items-center gap-1 font-semibold ${
-                      data.incomeDiffAmount >= 0
-                        ? "text-[#047857]"
-                        : "text-[#C2410C]"
-                    }`}
-                  >
-                    {data.incomeDiffAmount >= 0 ? (
-                      <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <ArrowDownRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                    )}
-                    {data.incomeDiffPercent > 0 ? "+" : ""}
-                    {data.incomeDiffPercent}% dibanding {data.previousMonthLabel} (
-                    {formatRupiah(data.previousIncome)})
-                  </span>
-                ) : (
-                  <span className="text-[#6B7280]">
-                    Belum ada pemasukan pada {data.previousMonthLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Selisih Bersih */}
-            <div className="rounded-xl border border-[#EAECF0] bg-white p-5">
-              <p className="text-xs font-semibold text-[#6B7280]">
-                Arus Kas Bersih ({data.monthLabel})
-              </p>
               <p
-                className={`mt-2 text-2xl font-bold tabular-nums ${
+                className={`mt-1.5 text-2xl font-bold tabular-nums md:mt-2 ${
                   data.currentNet >= 0 ? "text-[#047857]" : "text-[#C2410C]"
                 }`}
               >
                 {data.currentNet > 0 ? "+" : ""}
                 {formatRupiah(data.currentNet)}
               </p>
-              <p className="mt-2 text-xs text-[#6B7280]">
+              <p className="mt-1.5 text-[11px] text-[#6B7280] md:mt-2 md:text-xs">
                 {data.currentNet >= 0
                   ? "Surplus (pemasukan lebih besar dari pengeluaran)"
                   : "Defisit (pengeluaran melebihi pemasukan bulan ini)"}
               </p>
+            </div>
+
+            {/* Pengeluaran + Selisih % vs Bulan Lalu */}
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-3.5 md:order-1 md:rounded-xl md:p-5">
+              <p className="truncate text-[11px] font-semibold text-[#6B7280] md:text-xs">
+                Pengeluaran ({data.monthLabel})
+              </p>
+              <p className="mt-1.5 truncate text-base font-bold tabular-nums text-[#C2410C] sm:text-xl md:mt-2 md:text-2xl">
+                {formatRupiah(data.currentExpense)}
+              </p>
+              <div className="mt-1.5 text-[11px] md:mt-2 md:text-xs">
+                {data.expenseDiffPercent !== null ? (
+                  <span
+                    className={`inline-flex flex-wrap items-center gap-0.5 font-semibold ${
+                      data.expenseDiffAmount > 0
+                        ? "text-[#C2410C]"
+                        : "text-[#047857]"
+                    }`}
+                  >
+                    {data.expenseDiffAmount > 0 ? (
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDownRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span>
+                      {data.expenseDiffPercent > 0 ? "+" : ""}
+                      {data.expenseDiffPercent}%
+                    </span>
+                    <span className="font-normal text-[#6B7280]">
+                      <span className="md:hidden"> bln lalu</span>
+                      <span className="hidden md:inline">
+                        {" "}dibanding {data.previousMonthLabel} ({formatRupiah(data.previousExpense)})
+                      </span>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[#6B7280]">
+                    <span className="md:hidden">Bln lalu: Rp0</span>
+                    <span className="hidden md:inline">
+                      Belum ada pengeluaran pada {data.previousMonthLabel}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Pemasukan + Selisih % vs Bulan Lalu */}
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-3.5 md:order-2 md:rounded-xl md:p-5">
+              <p className="truncate text-[11px] font-semibold text-[#6B7280] md:text-xs">
+                Pemasukan ({data.monthLabel})
+              </p>
+              <p className="mt-1.5 truncate text-base font-bold tabular-nums text-[#047857] sm:text-xl md:mt-2 md:text-2xl">
+                {formatRupiah(data.currentIncome)}
+              </p>
+              <div className="mt-1.5 text-[11px] md:mt-2 md:text-xs">
+                {data.incomeDiffPercent !== null ? (
+                  <span
+                    className={`inline-flex flex-wrap items-center gap-0.5 font-semibold ${
+                      data.incomeDiffAmount >= 0
+                        ? "text-[#047857]"
+                        : "text-[#C2410C]"
+                    }`}
+                  >
+                    {data.incomeDiffAmount >= 0 ? (
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <ArrowDownRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span>
+                      {data.incomeDiffPercent > 0 ? "+" : ""}
+                      {data.incomeDiffPercent}%
+                    </span>
+                    <span className="font-normal text-[#6B7280]">
+                      <span className="md:hidden"> bln lalu</span>
+                      <span className="hidden md:inline">
+                        {" "}dibanding {data.previousMonthLabel} ({formatRupiah(data.previousIncome)})
+                      </span>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[#6B7280]">
+                    <span className="md:hidden">Bln lalu: Rp0</span>
+                    <span className="hidden md:inline">
+                      Belum ada pemasukan pada {data.previousMonthLabel}
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
           </section>
 
           {/* Chart 1: Donut Chart Pengeluaran per Kategori */}
           <section
             aria-labelledby="donut-chart-heading"
-            className="rounded-xl border border-[#EAECF0] bg-white p-5 sm:p-6"
+            className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-6 md:rounded-xl"
           >
             <div className="mb-4">
               <h2
                 id="donut-chart-heading"
                 className="text-base font-bold text-[#111827]"
               >
-                Ke mana pengeluaran Anda pada {data.monthLabel}?
+                Distribusi Pengeluaran ({data.monthLabel})
               </h2>
               <p className="mt-0.5 text-xs text-[#6B7280]">
-                Distribusi pengeluaran per kategori (termasuk pecahan split item
-                dan biaya admin transfer).
+                Termasuk pecahan split item dan biaya admin transfer.
               </p>
             </div>
 
             {data.expenseByCategory.length === 0 ? (
-              <div className="rounded-lg bg-[#F8F9FB] p-8 text-center">
+              <div className="rounded-xl bg-[#F8F9FB] p-8 text-center">
                 <p className="text-sm font-semibold text-[#111827]">
                   Belum ada pengeluaran pada {data.monthLabel}
                 </p>
@@ -265,8 +297,8 @@ export default function ReportsPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-                <div className="h-72 w-full min-w-0 lg:col-span-5">
+              <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
+                <div className="relative h-56 w-full min-w-0 sm:h-64 lg:col-span-5 lg:h-72">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -275,8 +307,8 @@ export default function ReportsPage() {
                         nameKey="name"
                         cx="50%"
                         cy="50%"
-                        innerRadius={62}
-                        outerRadius={104}
+                        innerRadius={56}
+                        outerRadius={90}
                         paddingAngle={2}
                         stroke="#ffffff"
                         strokeWidth={2}
@@ -291,39 +323,60 @@ export default function ReportsPage() {
                       <Tooltip
                         formatter={(value) => formatRupiah(Number(value))}
                         contentStyle={{
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           borderColor: "#EAECF0",
                           fontSize: "12px",
                         }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                      Total
+                    </span>
+                    <span className="mt-0.5 max-w-[100px] truncate text-xs font-bold tabular-nums text-[#111827] sm:text-sm">
+                      {formatRupiah(data.currentExpense)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="lg:col-span-7">
-                  <ul className="divide-y divide-[#F3F4F6]">
+                  <ul className="space-y-3.5">
                     {data.expenseByCategory.map((slice, idx) => (
-                      <li
-                        key={`${slice.name}-${idx}`}
-                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 shrink-0 rounded-sm"
-                            style={{ backgroundColor: slice.color }}
-                          />
-                          <span className="truncate text-sm font-medium text-[#111827]">
-                            {slice.name}
-                          </span>
+                      <li key={`${slice.name}-${idx}`} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                              style={{
+                                backgroundColor: `${slice.color}1A`,
+                                color: slice.color,
+                              }}
+                            >
+                              <Tag className="h-4 w-4" strokeWidth={1.9} />
+                            </span>
+                            <span className="truncate text-sm font-semibold text-[#111827]">
+                              {slice.name}
+                            </span>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <span className="text-sm font-bold tabular-nums text-[#111827]">
+                              {formatRupiah(slice.amount)}
+                            </span>
+                            <span className="ml-2 inline-block w-10 text-right text-xs font-semibold tabular-nums text-[#6B7280]">
+                              {slice.percentage}%
+                            </span>
+                          </div>
                         </div>
-                        <div className="shrink-0 text-right">
-                          <span className="text-sm font-bold tabular-nums text-[#111827]">
-                            {formatRupiah(slice.amount)}
-                          </span>
-                          <span className="ml-2 inline-block w-12 text-right text-xs font-semibold tabular-nums text-[#6B7280]">
-                            {slice.percentage}%
-                          </span>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3F4F6]">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${Math.min(100, Math.max(3, slice.percentage))}%`,
+                              backgroundColor: slice.color,
+                            }}
+                          />
                         </div>
                       </li>
                     ))}
@@ -336,7 +389,7 @@ export default function ReportsPage() {
           {/* Chart 2: Bar Chart Pemasukan vs Pengeluaran 6 Bulan Terakhir */}
           <section
             aria-labelledby="bar-chart-heading"
-            className="rounded-xl border border-[#EAECF0] bg-white p-5 sm:p-6"
+            className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-6 md:rounded-xl"
           >
             <div className="mb-4">
               <h2
@@ -352,7 +405,7 @@ export default function ReportsPage() {
             </div>
 
             {!hasSixMonthData ? (
-              <div className="rounded-lg bg-[#F8F9FB] p-8 text-center">
+              <div className="rounded-xl bg-[#F8F9FB] p-8 text-center">
                 <p className="text-sm font-semibold text-[#111827]">
                   Belum ada data transaksi dalam 6 bulan terakhir
                 </p>
@@ -362,23 +415,23 @@ export default function ReportsPage() {
                 </p>
               </div>
             ) : (
-              <div className="h-80 w-full min-w-0">
+              <div className="h-64 w-full min-w-0 sm:h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={data.sixMonthSeries}
-                    margin={{ top: 10, right: 12, left: 4, bottom: 4 }}
+                    margin={{ top: 10, right: 6, left: 0, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                     <XAxis
                       dataKey="shortLabel"
-                      tick={{ fill: "#6B7280", fontSize: 12 }}
+                      tick={{ fill: "#6B7280", fontSize: 11 }}
                       axisLine={{ stroke: "#EAECF0" }}
                     />
                     <YAxis
                       tickFormatter={formatAxisRupiah}
-                      tick={{ fill: "#6B7280", fontSize: 12 }}
+                      tick={{ fill: "#6B7280", fontSize: 11 }}
                       axisLine={{ stroke: "#EAECF0" }}
-                      width={58}
+                      width={48}
                     />
                     <Tooltip
                       formatter={(value, name) => [

@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { MonthPicker } from "@/components/MonthPicker";
 import { CategoryIcon } from "@/lib/category-icons";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import { formatMonthInputWIB } from "@/lib/date";
@@ -150,12 +151,12 @@ export default function BudgetsPage() {
           >
             Bulan (WIB)
           </label>
-          <input
+          <MonthPicker
             id="budget-month"
-            type="month"
             value={monthKey}
-            onChange={(e) => setMonthKey(e.target.value || formatMonthInputWIB())}
-            className="min-h-[44px] rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm font-medium text-[#111827]"
+            onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+            variant="light"
+            ariaLabel="Pilih bulan anggaran"
           />
         </div>
       </div>

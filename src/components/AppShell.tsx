@@ -17,6 +17,7 @@ import {
   BarChart3,
   Bell,
   BellRing,
+  ChevronRight,
   DatabaseBackup,
   Download,
   HandCoins,
@@ -595,30 +596,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Right Column: Sticky Top Header Bar + Main Content Area */}
-      <div className="min-h-dvh bg-[#F8F9FB] md:pl-60 xl:pl-64">
+      <div className="min-h-dvh bg-[#F8F9FC] md:pl-60 xl:pl-64">
         {/* Top Header Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[#EAECF0] bg-white px-4 sm:px-6">
-          {/* Left: Page Icon + Active Title (Desktop) / Brand + Title (Mobile) */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[#EAECF0]/80 bg-[#F8F9FC]/95 px-4 backdrop-blur-sm sm:px-6 md:h-16 md:border-[#EAECF0] md:bg-white">
+          {/* Left: Clean Brand/Title on Mobile | Icon + Title on Desktop */}
           <div className="flex min-w-0 items-center gap-2.5">
-            <Link href="/" className="flex shrink-0 items-center gap-2 md:hidden">
-              <BrandMark />
-              <span className="text-[15px] font-bold tracking-tight text-[#111827]">
-                KasKu
-              </span>
-            </Link>
-            <span
-              aria-hidden="true"
-              className="text-sm text-[#D1D5DB] md:hidden"
+            <Link
+              href="/"
+              aria-label="Beranda KasKu"
+              className="flex shrink-0 items-center gap-2 md:hidden"
             >
-              /
-            </span>
-            <div className="flex min-w-0 items-center gap-2">
+              <BrandMark />
+              {pathname === "/" && (
+                <span className="text-base font-bold tracking-tight text-[#111827]">
+                  KasKu
+                </span>
+              )}
+            </Link>
+            <div
+              className={`${
+                pathname === "/" ? "hidden md:flex" : "flex"
+              } min-w-0 items-center gap-2`}
+            >
               <ActiveHeaderIcon
                 className="hidden h-4 w-4 shrink-0 text-[#6B7280] md:block"
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
-              <span className="truncate text-sm font-semibold text-[#111827] md:text-[15px]">
+              <span className="truncate text-[15px] font-bold text-[#111827] md:font-semibold">
                 {activeNavItem.label}
               </span>
             </div>
@@ -700,7 +705,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Content Canvas */}
-        <main id="main-content" className="pb-24 md:pb-10">
+        <main id="main-content" className="pb-28 md:pb-10">
           <div className="mx-auto w-full max-w-[1360px] px-4 py-5 sm:px-6 md:py-6">
             {!dismissedUpdate && (apkUpdate || webUpdateAvailable) && (
               <div
@@ -780,13 +785,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (< 768px) - 5 Menu with Center + Catat */}
+      {/* Mobile Fixed Bottom Navigation Bar (< 768px) - 4 Tabs + Center Floating + FAB */}
       <nav
         aria-label="Navigasi bawah mobile"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#EAECF0] bg-white shadow-[0_-2px_12px_rgba(17,24,39,0.05)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 rounded-t-[24px] border-t border-[#EAECF0]/90 bg-white/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(17,24,39,0.06)] md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1.5 py-1.5">
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pb-2 pt-1.5">
           <MobileNavLink
             href="/"
             label="Beranda"
@@ -799,17 +804,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             active={isNavActive(pathname, "/transactions")}
             icon={ArrowLeftRight}
           />
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center justify-end pb-1">
             <button
               type="button"
               onClick={() => openTransactionModal()}
               aria-label="Catat transaksi baru"
-              className="-mt-4 flex min-h-[52px] min-w-[58px] flex-col items-center justify-center rounded-2xl bg-[#5E48E8] px-2.5 py-1.5 text-white shadow-sm transition-colors hover:bg-[#4C37D6] active:bg-[#3F2BC2]"
+              className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#7B61FF] via-[#634BF2] to-[#4F39D6] text-white shadow-[0_8px_20px_rgba(94,72,232,0.38)] ring-4 ring-white transition-transform active:scale-95"
             >
-              <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-              <span className="mt-0.5 text-[11px] font-semibold leading-none">
-                Catat
-              </span>
+              <Plus className="h-6 w-6" strokeWidth={2.4} aria-hidden="true" />
             </button>
           </div>
           <MobileNavLink
@@ -824,21 +826,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileMenuOpen(true)}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-menu-sheet"
-            className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[11px] transition-colors ${
+            className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-xl px-1 py-1 text-[11px] transition-colors ${
               isMenuRouteActive || mobileMenuOpen
                 ? "font-semibold text-[#5E48E8]"
                 : "font-medium text-[#6B7280] hover:text-[#111827]"
             }`}
           >
-            {(isMenuRouteActive || mobileMenuOpen) && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 h-0.5 w-7 rounded-full bg-[#5E48E8]"
-              />
-            )}
             <Menu
               className="h-5 w-5"
-              strokeWidth={isMenuRouteActive ? 2.1 : 1.75}
+              strokeWidth={isMenuRouteActive || mobileMenuOpen ? 2.2 : 1.75}
               aria-hidden="true"
             />
             {inboxCount > 0 && (
@@ -854,10 +850,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Mobile Secondary Destinations Sheet */}
+      {/* Mobile Secondary Destinations Sheet ("Menu Keuangan") */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end bg-[#111827]/45 md:hidden"
+          className="fixed inset-0 z-40 flex items-end bg-[#111827]/45 backdrop-blur-[1px] md:hidden"
           role="presentation"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeMobileMenu();
@@ -868,17 +864,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-menu-title"
-            className="w-full rounded-t-2xl border-t border-[#EAECF0] bg-white p-5"
+            className="max-h-[86dvh] w-full overflow-y-auto rounded-t-[28px] border-t border-[#EAECF0] bg-[#F8F9FC] px-5 pt-3"
             style={{
               paddingBottom:
                 "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
             }}
           >
-            <div className="mb-4 flex items-center justify-between">
+            {/* Drag Handle Bar */}
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#D1D5DB]"
+            />
+
+            {/* Header */}
+            <div className="mb-4 flex items-center justify-between gap-2">
               <div>
                 <h2
                   id="mobile-menu-title"
-                  className="text-base font-bold text-[#111827]"
+                  className="text-lg font-bold tracking-tight text-[#111827]"
                 >
                   Menu Keuangan
                 </h2>
@@ -888,44 +891,234 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={closeMobileMenu}
                 aria-label="Tutup menu"
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#6B7280] hover:text-[#111827]"
               >
-                <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {MOBILE_SHEET_NAV.map((item) => {
-                const Icon = item.icon;
-                const active = isNavActive(pathname, item.href);
-                return (
+            <div className="space-y-5">
+              {/* Bagian 1: Aksi Cepat */}
+              <div>
+                <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Aksi Cepat
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
                   <Link
-                    key={item.href}
-                    href={item.href}
+                    href="/scan"
                     onClick={() => setMobileMenuOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
-                      active
-                        ? "border-[#5E48E8] bg-[#F3F1FF] font-semibold text-[#4C37D6]"
-                        : "border-[#EAECF0] bg-[#F8F9FB] font-medium text-[#111827] hover:bg-[#F3F4F6]"
+                    aria-current={isNavActive(pathname, "/scan") ? "page" : undefined}
+                    className={`flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition-colors ${
+                      isNavActive(pathname, "/scan")
+                        ? "border-[#5E48E8] bg-[#F3F1FF] text-[#4C37D6]"
+                        : "border-[#E0DCFF] bg-white text-[#111827] shadow-[0_2px_8px_rgba(94,72,232,0.06)] active:bg-[#F3F1FF]"
                     }`}
                   >
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? "text-[#5E48E8]" : "text-[#6B7280]"
-                      }`}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.href === "/inbox" && inboxCount > 0 && (
-                      <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F3F1FF] text-[#5E48E8]">
+                      <ScanLine className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-semibold leading-tight">
+                      Scan Nota
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/ai-assistant"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={
+                      isNavActive(pathname, "/ai-assistant") ? "page" : undefined
+                    }
+                    className={`flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition-colors ${
+                      isNavActive(pathname, "/ai-assistant")
+                        ? "border-[#10B981] bg-[#ECFDF5] text-[#047857]"
+                        : "border-[#D1FAE5] bg-white text-[#111827] shadow-[0_2px_8px_rgba(16,185,129,0.06)] active:bg-[#ECFDF5]"
+                    }`}
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#059669]">
+                      <MessageSquareText
+                        className="h-5 w-5"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="text-xs font-semibold leading-tight">
+                      Asisten AI
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/inbox"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={isNavActive(pathname, "/inbox") ? "page" : undefined}
+                    className={`relative flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition-colors ${
+                      isNavActive(pathname, "/inbox")
+                        ? "border-[#F97316] bg-[#FFF7ED] text-[#C2410C]"
+                        : "border-[#FFEDD5] bg-white text-[#111827] shadow-[0_2px_8px_rgba(249,115,22,0.06)] active:bg-[#FFF7ED]"
+                    }`}
+                  >
+                    {inboxCount > 0 && (
+                      <span className="absolute right-2 top-2 rounded-full bg-[#F97316] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
                         {inboxCount > 99 ? "99+" : inboxCount}
                       </span>
                     )}
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF7ED] text-[#EA580C]">
+                      <Inbox className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-semibold leading-tight">
+                      Inbox Review
+                    </span>
                   </Link>
-                );
-              })}
+                </div>
+              </div>
+
+              {/* Bagian 2: Kelola Keuangan */}
+              <div>
+                <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Kelola Keuangan
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(
+                    [
+                      {
+                        href: "/wallets",
+                        label: "Dompet",
+                        icon: Wallet,
+                        bg: "bg-[#EFF6FF]",
+                        fg: "text-[#2563EB]",
+                      },
+                      {
+                        href: "/budgets",
+                        label: "Anggaran",
+                        icon: PieChart,
+                        bg: "bg-[#F3F1FF]",
+                        fg: "text-[#5E48E8]",
+                      },
+                      {
+                        href: "/goals",
+                        label: "Tabungan",
+                        icon: Target,
+                        bg: "bg-[#ECFDF5]",
+                        fg: "text-[#059669]",
+                      },
+                      {
+                        href: "/debts",
+                        label: "Hutang",
+                        icon: HandCoins,
+                        bg: "bg-[#FFF1F2]",
+                        fg: "text-[#E11D48]",
+                      },
+                      {
+                        href: "/recurring",
+                        label: "Rutin",
+                        icon: Repeat,
+                        bg: "bg-[#FFFBEB]",
+                        fg: "text-[#D97706]",
+                      },
+                      {
+                        href: "/categories",
+                        label: "Kategori",
+                        icon: Tags,
+                        bg: "bg-[#ECFEFF]",
+                        fg: "text-[#0891B2]",
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = isNavActive(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-2xl border p-2.5 text-center transition-colors ${
+                          active
+                            ? "border-[#5E48E8] bg-[#F3F1FF] text-[#4C37D6]"
+                            : "border-[#EAECF0] bg-white text-[#111827] active:bg-[#F3F4F6]"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.bg} ${item.fg}`}
+                        >
+                          <Icon className="h-4.5 w-4.5" strokeWidth={1.9} aria-hidden="true" />
+                        </span>
+                        <span className="truncate text-[11px] font-semibold">
+                          {item.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Bagian 3: Pengaturan & Sistem */}
+              <div>
+                <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Pengaturan &amp; Sistem
+                </p>
+                <div className="divide-y divide-[#F3F4F6] overflow-hidden rounded-2xl border border-[#EAECF0] bg-white">
+                  {(
+                    [
+                      {
+                        href: "/settings/notifications",
+                        label: "Notifikasi HP",
+                        desc: "Listener bank otomatis & webhook log",
+                        icon: BellRing,
+                        bg: "bg-[#EFF6FF]",
+                        fg: "text-[#2563EB]",
+                      },
+                      {
+                        href: "/settings/ai",
+                        label: "Pengaturan AI",
+                        desc: "Provider API key & model cadangan",
+                        icon: SlidersHorizontal,
+                        bg: "bg-[#F3F1FF]",
+                        fg: "text-[#5E48E8]",
+                      },
+                      {
+                        href: "/settings/backup",
+                        label: "Backup & Restore",
+                        desc: "Ekspor dan pulihkan data JSON",
+                        icon: DatabaseBackup,
+                        bg: "bg-[#F3F4F6]",
+                        fg: "text-[#374151]",
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = isNavActive(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex min-h-[56px] items-center gap-3 px-3.5 py-2.5 transition-colors ${
+                          active ? "bg-[#F3F1FF]" : "active:bg-[#F8F9FC]"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.bg} ${item.fg}`}
+                        >
+                          <Icon className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-[#111827]">
+                            {item.label}
+                          </p>
+                          <p className="truncate text-[11px] text-[#6B7280]">
+                            {item.desc}
+                          </p>
+                        </div>
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-[#9CA3AF]"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1002,21 +1195,15 @@ function MobileNavLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[11px] transition-colors ${
+      className={`relative flex min-h-[48px] flex-col items-center justify-center rounded-xl px-1 py-1 text-[11px] transition-colors ${
         active
           ? "font-semibold text-[#5E48E8]"
           : "font-medium text-[#6B7280] hover:text-[#111827]"
       }`}
     >
-      {active && (
-        <span
-          aria-hidden="true"
-          className="absolute top-0 h-0.5 w-7 rounded-full bg-[#5E48E8]"
-        />
-      )}
       <Icon
         className="h-5 w-5"
-        strokeWidth={active ? 2.1 : 1.75}
+        strokeWidth={active ? 2.2 : 1.75}
         aria-hidden="true"
       />
       <span className="mt-1 leading-none">{label}</span>

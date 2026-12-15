@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { OptionPicker } from "@/components/OptionPicker";
 import { CategoryIcon } from "@/lib/category-icons";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import { formatDisplayDateTimeWIB } from "@/lib/date";
@@ -413,24 +414,25 @@ export default function InboxPage() {
                           >
                             Pilih kategori lain
                           </label>
-                          <select
+                          <OptionPicker
                             id={`cat-select-${tx.id}`}
+                            compact
                             disabled={isBusy}
-                            defaultValue=""
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                handleConfirm(tx, e.target.value);
+                            value=""
+                            placeholder="Kategori lain..."
+                            title="Pilih Kategori Konfirmasi"
+                            onChange={(val) => {
+                              if (val) {
+                                handleConfirm(tx, val);
                               }
                             }}
-                            className="min-h-[40px] rounded-lg border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs text-[#111827]"
-                          >
-                            <option value="">Pilih kategori lain...</option>
-                            {matchingCats.slice(6).map((cat) => (
-                              <option key={cat.id} value={cat.id}>
-                                {cat.name}
-                              </option>
-                            ))}
-                          </select>
+                            options={matchingCats.slice(6).map((cat) => ({
+                              value: cat.id,
+                              label: cat.name,
+                              dotColor: cat.color,
+                              iconName: cat.icon,
+                            }))}
+                          />
                         </div>
                       )}
 

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { OptionPicker } from "@/components/OptionPicker";
 import { formatDisplayDateTimeWIB } from "@/lib/date";
 import { SupportedAiProvider } from "@/lib/ai-router";
 
@@ -709,23 +710,24 @@ export default function AiSettingsPage() {
                 >
                   Provider
                 </label>
-                <select
+                <OptionPicker
                   id="ai-provider-type"
+                  title="Pilih Provider AI"
                   value={providerName}
-                  onChange={(e) => {
-                    const next = e.target.value as SupportedAiProvider;
+                  onChange={(val) => {
+                    const next = val as SupportedAiProvider;
                     setProviderName(next);
                     if (!editing) {
                       setModelId(PROVIDER_META[next].defaultModel);
                     }
                   }}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                >
-                  <option value="gemini">Google Gemini API</option>
-                  <option value="groq">Groq API</option>
-                  <option value="openrouter">OpenRouter</option>
-                  <option value="custom">OpenAI-Compatible (Custom URL)</option>
-                </select>
+                  options={[
+                    { value: "gemini", label: "Google Gemini API" },
+                    { value: "groq", label: "Groq API" },
+                    { value: "openrouter", label: "OpenRouter" },
+                    { value: "custom", label: "OpenAI-Compatible (Custom URL)" },
+                  ]}
+                />
               </div>
 
               <div>

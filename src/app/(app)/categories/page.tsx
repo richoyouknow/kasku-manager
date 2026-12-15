@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { OptionPicker } from "@/components/OptionPicker";
 import {
   CATEGORY_COLOR_SWATCHES,
   CATEGORY_ICON_OPTIONS,
@@ -485,15 +486,24 @@ export default function CategoriesPage() {
                   >
                     Jenis Kategori
                   </label>
-                  <select
+                  <OptionPicker
                     id="cat-type"
+                    title="Jenis Kategori"
                     value={type}
-                    onChange={(e) => setType(e.target.value as CategoryType)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  >
-                    <option value="expense">Pengeluaran</option>
-                    <option value="income">Pemasukan</option>
-                  </select>
+                    onChange={(val) => setType(val as CategoryType)}
+                    options={[
+                      {
+                        value: "expense",
+                        label: "Pengeluaran",
+                        dotColor: "#C2410C",
+                      },
+                      {
+                        value: "income",
+                        label: "Pemasukan",
+                        dotColor: "#047857",
+                      },
+                    ]}
+                  />
                 </div>
               )}
 

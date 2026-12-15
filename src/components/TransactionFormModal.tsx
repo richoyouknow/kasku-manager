@@ -5,12 +5,19 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRightLeft,
+  Calendar,
+  Clock,
   Layers,
   Plus,
   ScanLine,
   Trash2,
+  Wallet,
   X,
 } from "lucide-react";
+import { CategoryIcon } from "@/lib/category-icons";
+import { DatePicker } from "@/components/DatePicker";
+import { OptionPicker } from "@/components/OptionPicker";
+import { WalletPicker } from "@/components/WalletPicker";
 import {
   formatDateInputWIB,
   formatTimeInputWIB,
@@ -406,7 +413,7 @@ export function TransactionFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111827]/45 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111827]/50 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -416,522 +423,549 @@ export function TransactionFormModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="tx-modal-title"
-        className="flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-2xl border border-[#EAECF0] bg-white shadow-lg sm:rounded-xl"
+        className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-3xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#EAECF0] px-5 py-4">
-          <div className="min-w-0">
-            <h2
-              id="tx-modal-title"
-              className="text-lg font-bold text-[#111827]"
-            >
-              {editTransaction ? "Ubah Transaksi" : "Catat Transaksi"}
-            </h2>
-            <p className="text-xs text-[#6B7280]">
-              Saldo dompet diperbarui otomatis dalam satu transaksi atomik.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {!editTransaction && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  router.push("/scan");
-                }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D9D4FA] bg-[#F3F1FF] px-3 py-1.5 text-xs font-semibold text-[#4C37D6] hover:bg-[#EAE6FF]"
-              >
-                <ScanLine className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Scan Nota</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Tutup dialog"
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
-            >
-              <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Body */}
         <form
           onSubmit={handleSubmit}
-          className="flex-1 space-y-4 overflow-y-auto px-5 py-4 pb-6"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
           noValidate
         >
-          {/* Type segmented control */}
-          <div
-            role="tablist"
-            aria-label="Jenis transaksi"
-            className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F4F6] p-1"
-          >
-            {(
-              [
-                { value: "expense", label: "Pengeluaran" },
-                { value: "income", label: "Pemasukan" },
-                { value: "transfer", label: "Transfer" },
-              ] as const
-            ).map((item) => {
-              const active = type === item.value;
-              return (
+          {/* Modern Gradient Hero Header + Large Amount Input */}
+          <div className="shrink-0 bg-gradient-to-br from-[#6D56F5] via-[#5E48E8] to-[#4A36C8] px-5 pb-7 pt-4 text-white">
+            {/* Top Bar */}
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup dialog"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+              >
+                <X className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+              </button>
+
+              <h2
+                id="tx-modal-title"
+                className="text-sm font-bold tracking-tight text-white sm:text-base"
+              >
+                {editTransaction ? "Ubah Transaksi" : "Catat Transaksi"}
+              </h2>
+
+              {!editTransaction ? (
                 <button
-                  key={item.value}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
                   onClick={() => {
-                    setType(item.value);
-                    if (item.value === "transfer") {
-                      setUseSplit(false);
-                    }
+                    onClose();
+                    router.push("/scan");
                   }}
-                  className={`min-h-[40px] rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    active
-                      ? item.value === "expense"
-                        ? "border border-[#EAECF0] bg-white text-[#C2410C]"
-                        : item.value === "income"
-                        ? "border border-[#EAECF0] bg-white text-[#047857]"
-                        : "border border-[#EAECF0] bg-white text-[#4C37D6]"
-                      : "text-[#6B7280] hover:text-[#111827]"
-                  }`}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/25"
                 >
-                  {item.label}
+                  <ScanLine className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+                  <span>Scan Nota</span>
                 </button>
-              );
-            })}
-          </div>
-
-          {loadingOptions ? (
-            <p className="py-6 text-center text-sm text-[#6B7280]">
-              Memuat daftar dompet dan kategori...
-            </p>
-          ) : selectableWallets.length === 0 ? (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#B91C1C]">
-              Belum ada dompet aktif. Tambahkan dompet terlebih dahulu di menu
-              Dompet.
-            </div>
-          ) : (
-            <>
-              {/* Nominal & Biaya Admin */}
-              <div
-                className={
-                  type === "transfer"
-                    ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
-                    : ""
-                }
-              >
-                <div>
-                  <label
-                    htmlFor="tx-amount"
-                    className="mb-1.5 block text-sm font-medium text-[#111827]"
-                  >
-                    Nominal (Rp)
-                  </label>
-                  <input
-                    id="tx-amount"
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="any"
-                    disabled={useSplit && type !== "transfer"}
-                    value={
-                      useSplit && type !== "transfer"
-                        ? String(splitSum)
-                        : amount
-                    }
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="Contoh: 50000"
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2 text-base font-semibold tabular-nums text-[#111827] placeholder:font-normal placeholder:text-[#6B7280] disabled:bg-[#F8F9FB] disabled:text-[#6B7280]"
-                  />
-                  {useSplit && type !== "transfer" && (
-                    <p className="mt-1 text-xs text-[#6B7280]">
-                      Dihitung otomatis dari jumlah seluruh rincian item:{" "}
-                      <strong className="tabular-nums text-[#111827]">
-                        {formatRupiah(splitSum)}
-                      </strong>
-                    </p>
-                  )}
-                </div>
-
-                {type === "transfer" && (
-                  <div>
-                    <label
-                      htmlFor="tx-admin-fee"
-                      className="mb-1.5 block text-sm font-medium text-[#111827]"
-                    >
-                      Biaya Admin (Rp)
-                    </label>
-                    <input
-                      id="tx-admin-fee"
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      step="any"
-                      value={adminFee}
-                      onChange={(e) => setAdminFee(e.target.value)}
-                      placeholder="0"
-                      className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2 text-base tabular-nums text-[#111827]"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {type === "transfer" && effectiveAmount > 0 && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#D9D4FA] bg-[#F3F1FF] px-3.5 py-2.5 text-xs text-[#4C37D6]">
-                  <ArrowRightLeft
-                    className="h-4 w-4 shrink-0"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="tabular-nums">
-                    Dompet asal berkurang{" "}
-                    <strong>{formatRupiah(effectiveAmount + numericAdminFee)}</strong>,
-                    dompet tujuan bertambah{" "}
-                    <strong>{formatRupiah(effectiveAmount)}</strong>.
-                  </span>
-                </div>
+              ) : (
+                <span className="w-10" aria-hidden="true" />
               )}
+            </div>
 
-              {/* Wallets */}
-              <div
-                className={
-                  type === "transfer"
-                    ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
-                    : "grid grid-cols-1 gap-3 sm:grid-cols-2"
-                }
+            {/* Translucent 3-Tab Switcher */}
+            <div
+              role="tablist"
+              aria-label="Jenis transaksi"
+              className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-white/15 p-1 backdrop-blur-sm"
+            >
+              {(
+                [
+                  { value: "expense", label: "Pengeluaran" },
+                  { value: "income", label: "Pemasukan" },
+                  { value: "transfer", label: "Transfer" },
+                ] as const
+              ).map((item) => {
+                const active = type === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setType(item.value);
+                      if (item.value === "transfer") {
+                        setUseSplit(false);
+                      }
+                    }}
+                    className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
+                      active
+                        ? "bg-white text-[#111827] shadow-sm"
+                        : "text-white/85 hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Centered Large Amount Input */}
+            <div className="mt-4 text-center">
+              <label
+                htmlFor="tx-amount"
+                className="block text-[11px] font-medium text-white/80"
               >
-                <div>
-                  <label
-                    htmlFor="tx-wallet"
-                    className="mb-1.5 block text-sm font-medium text-[#111827]"
-                  >
-                    {type === "transfer"
-                      ? "Dompet Asal"
-                      : type === "income"
-                      ? "Masuk ke Dompet"
-                      : "Keluar dari Dompet"}
-                  </label>
-                  <select
-                    id="tx-wallet"
-                    value={walletId}
-                    onChange={(e) => setWalletId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  >
-                    {selectableWallets.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name} ({formatRupiah(w.balance)})
-                        {w.isArchived ? " [Arsip]" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {type === "transfer" ? (
-                  <div>
-                    <label
-                      htmlFor="tx-target-wallet"
-                      className="mb-1.5 block text-sm font-medium text-[#111827]"
-                    >
-                      Dompet Tujuan
-                    </label>
-                    <select
-                      id="tx-target-wallet"
-                      value={targetWalletId}
-                      onChange={(e) => setTargetWalletId(e.target.value)}
-                      className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                    >
-                      {selectableWallets
-                        .filter((w) => w.id !== walletId)
-                        .map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name} ({formatRupiah(w.balance)})
-                            {w.isArchived ? " [Arsip]" : ""}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                ) : (
-                  <div>
-                    <label
-                      htmlFor="tx-category"
-                      className="mb-1.5 block text-sm font-medium text-[#111827]"
-                    >
-                      Kategori{useSplit ? " (Diatur per item)" : ""}
-                    </label>
-                    <select
-                      id="tx-category"
-                      disabled={useSplit}
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827] disabled:bg-[#F8F9FB] disabled:text-[#6B7280]"
-                    >
-                      <option value="">Tanpa Kategori</option>
-                      {selectableCategories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                          {c.isArchived ? " [Arsip]" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Title */}
-              <div>
-                <label
-                  htmlFor="tx-title"
-                  className="mb-1.5 block text-sm font-medium text-[#111827]"
-                >
-                  Judul / Keterangan
-                </label>
+                {useSplit && type !== "transfer"
+                  ? "Total Otomatis dari Split Item"
+                  : "Nominal Transaksi"}
+              </label>
+              <div className="mt-1 flex items-center justify-center gap-1.5">
+                <span className="text-2xl font-bold text-white/85 sm:text-3xl">
+                  Rp
+                </span>
                 <input
-                  id="tx-title"
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={
-                    type === "transfer"
-                      ? "Contoh: Top up GoPay dari BCA"
-                      : type === "income"
-                      ? "Contoh: Gaji bulanan"
-                      : "Contoh: Makan siang warteg"
+                  id="tx-amount"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="any"
+                  disabled={useSplit && type !== "transfer"}
+                  value={
+                    useSplit && type !== "transfer"
+                      ? String(splitSum)
+                      : amount
                   }
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2 text-sm text-[#111827] placeholder:text-[#6B7280]"
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0"
+                  className="w-48 bg-transparent text-center text-3xl font-bold tabular-nums text-white placeholder:text-white/45 focus:outline-none disabled:opacity-80 sm:w-56 sm:text-4xl"
                 />
               </div>
 
-              {/* Date & Time (WIB) */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="tx-date"
-                    className="mb-1.5 block text-sm font-medium text-[#111827]"
-                  >
-                    Tanggal (WIB)
+              {type === "transfer" && (
+                <div className="mt-2.5 inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1 text-xs">
+                  <label htmlFor="tx-admin-fee" className="text-white/85">
+                    Biaya Admin Rp
                   </label>
                   <input
-                    id="tx-date"
-                    type="date"
-                    value={dateStr}
-                    onChange={(e) => setDateStr(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
+                    id="tx-admin-fee"
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    step="any"
+                    value={adminFee}
+                    onChange={(e) => setAdminFee(e.target.value)}
+                    placeholder="0"
+                    className="w-20 bg-transparent text-right font-semibold tabular-nums text-white placeholder:text-white/50 focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="tx-time"
-                    className="mb-1.5 block text-sm font-medium text-[#111827]"
-                  >
-                    Waktu (WIB)
-                  </label>
-                  <input
-                    id="tx-time"
-                    type="time"
-                    value={timeStr}
-                    onChange={(e) => setTimeStr(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  />
-                </div>
-              </div>
+              )}
+            </div>
+          </div>
 
-              {/* Split Item / Multi-Category Section */}
-              {type !== "transfer" && (
-                <div className="rounded-xl border border-[#EAECF0] bg-[#F8F9FB] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Layers
-                        className="h-4 w-4 text-[#5E48E8]"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span className="text-sm font-semibold text-[#111827]">
-                        Rincian / Split Item
+          {/* White Rounded Body Sheet */}
+          <div
+            className="-mt-4 flex-1 space-y-4 overflow-y-auto rounded-t-[24px] bg-white px-5 pb-6 pt-5"
+            style={{
+              paddingBottom:
+                "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            {loadingOptions ? (
+              <p className="py-8 text-center text-sm text-[#6B7280]">
+                Memuat daftar dompet dan kategori...
+              </p>
+            ) : selectableWallets.length === 0 ? (
+              <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#B91C1C]">
+                Belum ada dompet aktif. Tambahkan dompet terlebih dahulu di menu
+                Dompet.
+              </div>
+            ) : (
+              <>
+                {type === "transfer" && effectiveAmount > 0 && (
+                  <div className="flex items-center gap-2 rounded-2xl border border-[#D9D4FA] bg-[#F3F1FF] px-3.5 py-2.5 text-xs text-[#4C37D6]">
+                    <ArrowRightLeft
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span className="tabular-nums">
+                      Dompet asal berkurang{" "}
+                      <strong>{formatRupiah(effectiveAmount + numericAdminFee)}</strong>,
+                      dompet tujuan bertambah{" "}
+                      <strong>{formatRupiah(effectiveAmount)}</strong>.
+                    </span>
+                  </div>
+                )}
+
+                {/* Visual Category Grid (when not transfer & not split) */}
+                {type !== "transfer" && !useSplit && (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#6B7280]">
+                        Kategori
+                      </span>
+                      <span className="text-[11px] font-medium text-[#9CA3AF]">
+                        {selectableCategories.find((c) => c.id === categoryId)
+                          ?.name || "Tanpa Kategori"}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleSplit}
-                      className="min-h-[38px] rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6]"
-                    >
-                      {useSplit ? "Matikan Split Item" : "Aktifkan Split Item"}
-                    </button>
-                  </div>
-
-                  {useSplit ? (
-                    <div className="mt-3 space-y-2.5">
-                      {splitRows.map((row, idx) => (
-                        <div
-                          key={row.id}
-                          className="rounded-lg border border-[#EAECF0] bg-white p-2.5"
-                        >
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                            <div className="sm:col-span-5">
-                              <label
-                                htmlFor={`split-name-${row.id}`}
-                                className="mb-1 block text-xs font-medium text-[#6B7280]"
-                              >
-                                Item {idx + 1}
-                              </label>
-                              <input
-                                id={`split-name-${row.id}`}
-                                type="text"
-                                value={row.name}
-                                onChange={(e) =>
-                                  updateSplitRow(row.id, "name", e.target.value)
-                                }
-                                placeholder="Nama barang / rincian"
-                                className="min-h-[40px] w-full rounded-md border border-[#D1D5DB] px-2.5 py-1.5 text-sm text-[#111827]"
-                              />
-                            </div>
-                            <div className="sm:col-span-4">
-                              <label
-                                htmlFor={`split-cat-${row.id}`}
-                                className="mb-1 block text-xs font-medium text-[#6B7280]"
-                              >
-                                Kategori
-                              </label>
-                              <select
-                                id={`split-cat-${row.id}`}
-                                value={row.categoryId}
-                                onChange={(e) =>
-                                  updateSplitRow(
-                                    row.id,
-                                    "categoryId",
-                                    e.target.value
-                                  )
-                                }
-                                className="min-h-[40px] w-full rounded-md border border-[#D1D5DB] bg-white px-2 py-1.5 text-sm text-[#111827]"
-                              >
-                                <option value="">Tanpa Kategori</option>
-                                {selectableCategories.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="flex items-end gap-1.5 sm:col-span-3">
-                              <div className="flex-1">
-                                <label
-                                  htmlFor={`split-amt-${row.id}`}
-                                  className="mb-1 block text-xs font-medium text-[#6B7280]"
-                                >
-                                  Nominal
-                                </label>
-                                <input
-                                  id={`split-amt-${row.id}`}
-                                  type="number"
-                                  inputMode="numeric"
-                                  min="1"
-                                  value={row.amount}
-                                  onChange={(e) =>
-                                    updateSplitRow(
-                                      row.id,
-                                      "amount",
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="0"
-                                  className="min-h-[40px] w-full rounded-md border border-[#D1D5DB] px-2.5 py-1.5 text-sm tabular-nums text-[#111827]"
-                                />
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removeSplitRow(row.id)}
-                                aria-label={`Hapus item ${idx + 1}`}
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2]"
-                              >
-                                <Trash2
-                                  className="h-4 w-4"
-                                  strokeWidth={1.75}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-
+                    <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-4">
+                      {selectableCategories.map((cat) => {
+                        const selected = categoryId === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setCategoryId(cat.id)}
+                            aria-pressed={selected}
+                            className={`flex min-h-[70px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-center transition-all ${
+                              selected
+                                ? "border-[#5E48E8] bg-[#F3F1FF] text-[#4C37D6] ring-1 ring-[#5E48E8]"
+                                : "border-[#EAECF0] bg-[#F8F9FC] text-[#374151] hover:bg-white"
+                            }`}
+                          >
+                            <span
+                              className="flex h-8 w-8 items-center justify-center rounded-xl"
+                              style={{
+                                backgroundColor: selected
+                                  ? "#5E48E8"
+                                  : `${cat.color || "#6B7280"}1A`,
+                                color: selected
+                                  ? "#FFFFFF"
+                                  : cat.color || "#6B7280",
+                              }}
+                            >
+                              <CategoryIcon name={cat.icon} className="h-4 w-4" />
+                            </span>
+                            <span className="w-full truncate text-[11px] font-semibold">
+                              {cat.name}
+                            </span>
+                          </button>
+                        );
+                      })}
                       <button
                         type="button"
-                        onClick={addSplitRow}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-dashed border-[#5E48E8] bg-white px-3 py-1.5 text-xs font-semibold text-[#4C37D6] hover:bg-[#F3F1FF]"
+                        onClick={() => setCategoryId("")}
+                        aria-pressed={categoryId === ""}
+                        className={`flex min-h-[70px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-center transition-all ${
+                          categoryId === ""
+                            ? "border-[#5E48E8] bg-[#F3F1FF] text-[#4C37D6] ring-1 ring-[#5E48E8]"
+                            : "border-[#EAECF0] bg-[#F8F9FC] text-[#6B7280] hover:bg-white"
+                        }`}
                       >
-                        <Plus
-                          className="h-4 w-4"
+                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E5E7EB]/60 text-[#6B7280]">
+                          <Layers className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="w-full truncate text-[11px] font-semibold">
+                          Tanpa
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Title */}
+                <div>
+                  <label
+                    htmlFor="tx-title"
+                    className="mb-1.5 block text-xs font-semibold text-[#6B7280]"
+                  >
+                    Judul / Keterangan
+                  </label>
+                  <input
+                    id="tx-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={
+                      type === "transfer"
+                        ? "Contoh: Top up GoPay dari BCA"
+                        : type === "income"
+                        ? "Contoh: Gaji bulanan"
+                        : "Contoh: Makan siang warteg"
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-[#D1D5DB] bg-white px-3.5 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#5E48E8] focus:outline-none"
+                  />
+                </div>
+
+                {/* Wallets */}
+                <div
+                  className={
+                    type === "transfer"
+                      ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                      : ""
+                  }
+                >
+                  <div>
+                    <label
+                      htmlFor="tx-wallet"
+                      className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#6B7280]"
+                    >
+                      <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {type === "transfer"
+                          ? "Dompet Asal"
+                          : type === "income"
+                          ? "Masuk ke Dompet"
+                          : "Bayar Pakai Dompet"}
+                      </span>
+                    </label>
+                    <WalletPicker
+                      id="tx-wallet"
+                      wallets={selectableWallets}
+                      value={walletId}
+                      onChange={setWalletId}
+                      title={
+                        type === "transfer" ? "Pilih Dompet Asal" : "Pilih Dompet"
+                      }
+                    />
+                  </div>
+
+                  {type === "transfer" && (
+                    <div>
+                      <label
+                        htmlFor="tx-target-wallet"
+                        className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#6B7280]"
+                      >
+                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Dompet Tujuan</span>
+                      </label>
+                      <WalletPicker
+                        id="tx-target-wallet"
+                        wallets={selectableWallets.filter((w) => w.id !== walletId)}
+                        value={targetWalletId}
+                        onChange={setTargetWalletId}
+                        title="Pilih Dompet Tujuan"
+                        placeholder="Pilih Dompet Tujuan"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Date & Time (WIB) */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="tx-date"
+                      className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#6B7280]"
+                    >
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Tanggal (WIB)</span>
+                    </label>
+                    <DatePicker
+                      id="tx-date"
+                      value={dateStr}
+                      onChange={setDateStr}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="tx-time"
+                      className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#6B7280]"
+                    >
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Waktu (WIB)</span>
+                    </label>
+                    <input
+                      id="tx-time"
+                      type="time"
+                      value={timeStr}
+                      onChange={(e) => setTimeStr(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
+                    />
+                  </div>
+                </div>
+
+                {/* Split Item / Multi-Category Section */}
+                {type !== "transfer" && (
+                  <div className="rounded-2xl border border-[#EAECF0] bg-[#F8F9FC] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Layers
+                          className="h-4 w-4 text-[#5E48E8]"
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                        Tambah Baris Item
+                        <span className="text-xs font-semibold text-[#111827] sm:text-sm">
+                          Rincian / Split Item
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleToggleSplit}
+                        className="min-h-[36px] rounded-xl border border-[#D1D5DB] bg-white px-3 py-1 text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6]"
+                      >
+                        {useSplit ? "Matikan Split Item" : "Aktifkan Split Item"}
                       </button>
                     </div>
-                  ) : (
-                    <p className="mt-1.5 text-xs text-[#6B7280]">
-                      Gunakan split item untuk memecah satu struk belanja ke
-                      beberapa barang atau kategori berbeda.
-                    </p>
-                  )}
+
+                    {useSplit ? (
+                      <div className="mt-3 space-y-2.5">
+                        {splitRows.map((row, idx) => (
+                          <div
+                            key={row.id}
+                            className="rounded-xl border border-[#EAECF0] bg-white p-2.5"
+                          >
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                              <div className="sm:col-span-5">
+                                <label
+                                  htmlFor={`split-name-${row.id}`}
+                                  className="mb-1 block text-xs font-medium text-[#6B7280]"
+                                >
+                                  Item {idx + 1}
+                                </label>
+                                <input
+                                  id={`split-name-${row.id}`}
+                                  type="text"
+                                  value={row.name}
+                                  onChange={(e) =>
+                                    updateSplitRow(row.id, "name", e.target.value)
+                                  }
+                                  placeholder="Nama barang / rincian"
+                                  className="min-h-[40px] w-full rounded-lg border border-[#D1D5DB] px-2.5 py-1.5 text-sm text-[#111827]"
+                                />
+                              </div>
+                              <div className="sm:col-span-4">
+                                <label
+                                  htmlFor={`split-cat-${row.id}`}
+                                  className="mb-1 block text-xs font-medium text-[#6B7280]"
+                                >
+                                  Kategori
+                                </label>
+                                <OptionPicker
+                                  id={`split-cat-${row.id}`}
+                                  compact
+                                  title="Pilih Kategori Item"
+                                  placeholder="Tanpa Kategori"
+                                  value={row.categoryId}
+                                  onChange={(val) =>
+                                    updateSplitRow(row.id, "categoryId", val)
+                                  }
+                                  options={[
+                                    { value: "", label: "Tanpa Kategori" },
+                                    ...selectableCategories.map((c) => ({
+                                      value: c.id,
+                                      label: c.name,
+                                      dotColor: c.color,
+                                      iconName: c.icon,
+                                    })),
+                                  ]}
+                                />
+                              </div>
+                              <div className="flex items-end gap-1.5 sm:col-span-3">
+                                <div className="flex-1">
+                                  <label
+                                    htmlFor={`split-amt-${row.id}`}
+                                    className="mb-1 block text-xs font-medium text-[#6B7280]"
+                                  >
+                                    Nominal
+                                  </label>
+                                  <input
+                                    id={`split-amt-${row.id}`}
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="1"
+                                    value={row.amount}
+                                    onChange={(e) =>
+                                      updateSplitRow(
+                                        row.id,
+                                        "amount",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="0"
+                                    className="min-h-[40px] w-full rounded-lg border border-[#D1D5DB] px-2.5 py-1.5 text-sm tabular-nums text-[#111827]"
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSplitRow(row.id)}
+                                  aria-label={`Hapus item ${idx + 1}`}
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                >
+                                  <Trash2
+                                    className="h-4 w-4"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+
+                        <button
+                          type="button"
+                          onClick={addSplitRow}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-dashed border-[#5E48E8] bg-white px-3 py-1.5 text-xs font-semibold text-[#4C37D6] hover:bg-[#F3F1FF]"
+                        >
+                          <Plus
+                            className="h-4 w-4"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          Tambah Baris Item
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-xs text-[#6B7280]">
+                        Pecah satu struk belanja ke beberapa item atau kategori berbeda.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Notes */}
+                <div>
+                  <label
+                    htmlFor="tx-notes"
+                    className="mb-1.5 block text-xs font-semibold text-[#6B7280]"
+                  >
+                    Catatan (Opsional)
+                  </label>
+                  <textarea
+                    id="tx-notes"
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Tambahkan catatan tambahan jika perlu"
+                    className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3.5 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF]"
+                  />
                 </div>
-              )}
+              </>
+            )}
 
-              {/* Notes */}
-              <div>
-                <label
-                  htmlFor="tx-notes"
-                  className="mb-1.5 block text-sm font-medium text-[#111827]"
-                >
-                  Catatan (Opsional)
-                </label>
-                <textarea
-                  id="tx-notes"
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Tambahkan catatan tambahan jika perlu"
-                  className="w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 py-2 text-sm text-[#111827] placeholder:text-[#6B7280]"
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
                 />
+                <span>{error}</span>
               </div>
-            </>
-          )}
+            )}
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
-            >
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span>{error}</span>
+            {/* Full-width Primary CTA + Secondary Cancel */}
+            <div className="space-y-2 border-t border-[#EAECF0] pt-4 sm:flex sm:flex-row-reverse sm:gap-2.5 sm:space-y-0">
+              <button
+                type="submit"
+                disabled={submitting || loadingOptions || selectableWallets.length === 0}
+                className="min-h-[48px] w-full rounded-2xl bg-gradient-to-r from-[#6D56F5] to-[#5E48E8] px-5 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(94,72,232,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-60 sm:flex-1"
+              >
+                {submitting
+                  ? "Menyimpan..."
+                  : `${editTransaction ? "Simpan Perubahan" : "Simpan Transaksi"}${
+                      effectiveAmount > 0 ? ` · ${formatRupiah(effectiveAmount)}` : ""
+                    }`}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] w-full rounded-2xl border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-semibold text-[#111827] hover:bg-[#F3F4F6] sm:w-auto"
+              >
+                Batal
+              </button>
             </div>
-          )}
-
-          {/* Footer actions */}
-          <div className="flex flex-col-reverse gap-2 border-t border-[#EAECF0] pt-4 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] rounded-lg border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-semibold text-[#111827] hover:bg-[#F3F4F6]"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || loadingOptions || selectableWallets.length === 0}
-              className="min-h-[44px] rounded-lg bg-[#5E48E8] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#4C37D6] active:bg-[#3F2BC2] disabled:opacity-60"
-            >
-              {submitting
-                ? "Menyimpan..."
-                : editTransaction
-                ? "Simpan Perubahan"
-                : "Simpan Transaksi"}
-            </button>
           </div>
         </form>
       </div>

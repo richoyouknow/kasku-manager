@@ -17,6 +17,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
+import { OptionPicker } from "@/components/OptionPicker";
+import { WalletPicker } from "@/components/WalletPicker";
 import {
   formatDateInputWIB,
   formatTimeInputWIB,
@@ -955,17 +958,24 @@ export default function ScanReceiptPage() {
                   >
                     Jenis
                   </label>
-                  <select
+                  <OptionPicker
                     id="scan-type"
+                    title="Jenis Transaksi"
                     value={txType}
-                    onChange={(e) =>
-                      setTxType(e.target.value as "expense" | "income")
-                    }
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  >
-                    <option value="expense">Pengeluaran</option>
-                    <option value="income">Pemasukan</option>
-                  </select>
+                    onChange={(val) => setTxType(val as "expense" | "income")}
+                    options={[
+                      {
+                        value: "expense",
+                        label: "Pengeluaran",
+                        dotColor: "#C2410C",
+                      },
+                      {
+                        value: "income",
+                        label: "Pemasukan",
+                        dotColor: "#047857",
+                      },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -978,19 +988,14 @@ export default function ScanReceiptPage() {
                   >
                     Dompet
                   </label>
-                  <select
+                  <WalletPicker
                     id="scan-wallet"
                     disabled={loadingOptions}
+                    wallets={wallets}
                     value={walletId}
-                    onChange={(e) => setWalletId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  >
-                    {wallets.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name} ({formatRupiah(w.balance)})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setWalletId}
+                    title="Pilih Dompet"
+                  />
                 </div>
 
                 <div>
@@ -1000,20 +1005,23 @@ export default function ScanReceiptPage() {
                   >
                     Kategori{useSplit ? " (Per item)" : ""}
                   </label>
-                  <select
+                  <OptionPicker
                     id="scan-category"
                     disabled={loadingOptions || useSplit}
+                    title="Pilih Kategori"
+                    placeholder="Tanpa Kategori"
                     value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827] disabled:bg-[#F8F9FB] disabled:text-[#6B7280]"
-                  >
-                    <option value="">Tanpa Kategori</option>
-                    {matchingCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setCategoryId}
+                    options={[
+                      { value: "", label: "Tanpa Kategori" },
+                      ...matchingCategories.map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                        dotColor: c.color,
+                        iconName: c.icon,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1026,12 +1034,10 @@ export default function ScanReceiptPage() {
                   >
                     Tanggal Struk (WIB)
                   </label>
-                  <input
+                  <DatePicker
                     id="scan-date"
-                    type="date"
                     value={dateStr}
-                    onChange={(e) => setDateStr(e.target.value)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827]"
+                    onChange={setDateStr}
                   />
                 </div>
                 <div>
@@ -1111,25 +1117,25 @@ export default function ScanReceiptPage() {
                             >
                               Kategori
                             </label>
-                            <select
+                            <OptionPicker
                               id={`scan-item-cat-${row.id}`}
+                              compact
+                              title="Pilih Kategori Item"
+                              placeholder="Tanpa Kategori"
                               value={row.categoryId}
-                              onChange={(e) =>
-                                updateItemRow(
-                                  row.id,
-                                  "categoryId",
-                                  e.target.value
-                                )
+                              onChange={(val) =>
+                                updateItemRow(row.id, "categoryId", val)
                               }
-                              className="min-h-[40px] w-full rounded-md border border-[#D1D5DB] bg-white px-2 py-1.5 text-sm text-[#111827]"
-                            >
-                              <option value="">Tanpa Kategori</option>
-                              {matchingCategories.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.name}
-                                </option>
-                              ))}
-                            </select>
+                              options={[
+                                { value: "", label: "Tanpa Kategori" },
+                                ...matchingCategories.map((c) => ({
+                                  value: c.id,
+                                  label: c.name,
+                                  dotColor: c.color,
+                                  iconName: c.icon,
+                                })),
+                              ]}
+                            />
                           </div>
                           <div className="flex items-end gap-1.5 sm:col-span-3">
                             <div className="flex-1">

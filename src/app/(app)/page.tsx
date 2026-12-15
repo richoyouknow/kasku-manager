@@ -9,11 +9,15 @@ import {
   Calendar,
   ChevronRight,
   Layers,
+  MessageSquareText,
   MoreVertical,
+  PieChart as PieChartIcon,
   Plus,
   RefreshCw,
+  ScanLine,
   TrendingDown,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 import {
   Area,
@@ -28,6 +32,7 @@ import {
   YAxis,
 } from "recharts";
 import { useAppActions } from "@/components/AppShell";
+import { MonthPicker } from "@/components/MonthPicker";
 import { CategoryIcon } from "@/lib/category-icons";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import {
@@ -329,9 +334,9 @@ export default function DashboardPage() {
   }, [data, distTab]);
 
   return (
-    <div className="space-y-5">
-      {/* Content Greeting & Period Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-4 md:space-y-5">
+      {/* Desktop Content Greeting & Period Controls */}
+      <div className="hidden flex-col gap-3 md:flex md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
             Ringkasan Keuangan
@@ -346,31 +351,36 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2">
             <label
-              htmlFor="dashboard-month"
+              htmlFor="dashboard-month-desktop"
               className="text-xs font-medium text-[#6B7280]"
             >
               Periode
             </label>
-            <input
-              id="dashboard-month"
-              type="month"
+            <MonthPicker
+              id="dashboard-month-desktop"
               value={monthKey}
-              onChange={(e) =>
-                setMonthKey(e.target.value || formatMonthInputWIB())
-              }
-              className="min-h-[38px] rounded-lg border border-[#EAECF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] transition-colors hover:border-[#D1D5DB]"
+              onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+              variant="light"
+              ariaLabel="Pilih periode bulan"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => openTransactionModal()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#5E48E8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#4C37D6] active:bg-[#3F2BC2] md:hidden"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-            <span>Catat</span>
-          </button>
         </div>
       </div>
+
+      {/* Mobile Compact Month Pill when loading/error before hero loads */}
+      {!data && (
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <h1 className="text-lg font-bold tracking-tight text-[#111827]">
+            Ringkasan Keuangan
+          </h1>
+          <MonthPicker
+            value={monthKey}
+            onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+            variant="light"
+            ariaLabel="Pilih periode bulan"
+          />
+        </div>
+      )}
 
       {/* Loading State */}
       {loading && !data && (
@@ -432,10 +442,141 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* BARIS 1: 4-Column Responsive KPI Cards */}
+          {/* MOBILE HERO SUMMARY CARD + QUICK ACCESS STRIP */}
+          <section
+            aria-label="Ringkasan saldo dan arus kas mobile"
+            className="space-y-3.5 md:hidden"
+          >
+            <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#6D56F5] via-[#5E48E8] to-[#4A36C8] p-5 text-white shadow-[0_14px_32px_rgba(94,72,232,0.24)]">
+              <div className="flex items-center justify-between gap-2">
+                <MonthPicker
+                  id="dashboard-month-mobile"
+                  value={monthKey}
+                  onChange={(val) => setMonthKey(val || formatMonthInputWIB())}
+                  variant="hero"
+                  ariaLabel="Pilih periode bulan"
+                />
+                <Link
+                  href="/wallets"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+                >
+                  <span>Dompet</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="mt-4 text-center">
+                <p className="text-xs font-medium text-white/80">Total Saldo</p>
+                <p className="mt-1 truncate text-3xl font-bold tracking-tight tabular-nums text-white">
+                  {formatRupiah(data.totalBalance)}
+                </p>
+                <p className="mt-1 text-[11px] font-medium text-white/80">
+                  {data.wallets.filter((w) => w.includeInTotal).length} dompet
+                  {" · "}Bebas {formatCompactAxisRupiah(data.freeBalance)}
+                </p>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/12 py-3 text-center backdrop-blur-sm">
+                <Link href="/transactions?type=income" className="min-w-0 px-2">
+                  <p className="text-[11px] font-medium text-white/75">
+                    Pemasukan
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold tabular-nums text-white">
+                    {formatCompactAxisRupiah(data.monthlyIncome)}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] font-medium tabular-nums text-emerald-200">
+                    {data.incomeChangePct !== null
+                      ? `${data.incomeChangePct > 0 ? "+" : ""}${data.incomeChangePct}% bln lalu`
+                      : "Bulan ini"}
+                  </p>
+                </Link>
+
+                <Link href="/transactions?type=expense" className="min-w-0 px-2">
+                  <p className="text-[11px] font-medium text-white/75">
+                    Pengeluaran
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold tabular-nums text-white">
+                    {formatCompactAxisRupiah(data.monthlyExpense)}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] font-medium tabular-nums text-orange-200">
+                    {data.expenseChangePct !== null
+                      ? `${data.expenseChangePct > 0 ? "+" : ""}${data.expenseChangePct}% bln lalu`
+                      : "Bulan ini"}
+                  </p>
+                </Link>
+
+                <Link href="/goals" className="min-w-0 px-2">
+                  <p className="text-[11px] font-medium text-white/75">
+                    Tabungan
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold tabular-nums text-white">
+                    {data.savingsRate !== null
+                      ? `${data.savingsRate}%`
+                      : formatCompactAxisRupiah(data.monthlyNet)}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] font-medium text-white/80">
+                    {data.savingsRate !== null ? "Rasio" : "Selisih"}
+                  </p>
+                </Link>
+              </div>
+            </div>
+
+            {/* Mobile Quick Access Strip */}
+            <div className="grid grid-cols-4 gap-2">
+              <Link
+                href="/scan"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#EAECF0] bg-white px-2 py-2.5 text-center shadow-[0_1px_3px_rgba(16,24,40,0.03)] active:bg-[#F8F9FC]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F3F1FF] text-[#5E48E8]">
+                  <ScanLine className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold text-[#111827]">
+                  Scan Nota
+                </span>
+              </Link>
+
+              <Link
+                href="/wallets"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#EAECF0] bg-white px-2 py-2.5 text-center shadow-[0_1px_3px_rgba(16,24,40,0.03)] active:bg-[#F8F9FC]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
+                  <Wallet className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold text-[#111827]">
+                  Dompet
+                </span>
+              </Link>
+
+              <Link
+                href="/budgets"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#EAECF0] bg-white px-2 py-2.5 text-center shadow-[0_1px_3px_rgba(16,24,40,0.03)] active:bg-[#F8F9FC]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF7ED] text-[#EA580C]">
+                  <PieChartIcon className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold text-[#111827]">
+                  Anggaran
+                </span>
+              </Link>
+
+              <Link
+                href="/ai-assistant"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#EAECF0] bg-white px-2 py-2.5 text-center shadow-[0_1px_3px_rgba(16,24,40,0.03)] active:bg-[#F8F9FC]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#059669]">
+                  <MessageSquareText className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold text-[#111827]">
+                  Asisten AI
+                </span>
+              </Link>
+            </div>
+          </section>
+
+          {/* BARIS 1 (DESKTOP): 4-Column Responsive KPI Cards */}
           <section
             aria-label="Ringkasan metrik keuangan utama"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid xl:grid-cols-4"
           >
             {/* KPI 1: Total Saldo */}
             <div className="flex flex-col justify-between rounded-xl border border-[#EAECF0] bg-white p-4 sm:p-5">
@@ -662,7 +803,7 @@ export default function DashboardPage() {
             {/* Kolom Kiri (8/12): Cash Flow Smooth Area/Line Chart */}
             <section
               aria-labelledby="cashflow-chart-title"
-              className="flex flex-col rounded-xl border border-[#EAECF0] bg-white p-5 lg:col-span-8"
+              className="flex flex-col rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5 md:rounded-xl lg:col-span-8"
             >
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -684,7 +825,7 @@ export default function DashboardPage() {
                 <div
                   role="tablist"
                   aria-label="Filter periode grafik arus kas"
-                  className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-[#EAECF0] bg-[#F8F9FB] p-0.5 text-xs"
+                  className="grid w-full grid-cols-4 items-center gap-0.5 rounded-full border border-[#EAECF0] bg-[#F3F4F6] p-1 text-[11px] sm:inline-flex sm:w-auto sm:text-xs"
                 >
                   {(
                     [
@@ -707,9 +848,9 @@ export default function DashboardPage() {
                             setSelectedWeekKey(null);
                           }
                         }}
-                        className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        className={`min-h-[34px] rounded-full px-2 py-1 text-center font-semibold transition-colors sm:px-3 ${
                           active
-                            ? "bg-white text-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
+                            ? "bg-white text-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.08)]"
                             : "text-[#6B7280] hover:text-[#111827]"
                         }`}
                       >
@@ -1059,7 +1200,7 @@ export default function DashboardPage() {
             {/* Kolom Kanan (4/12): Semi-Donut Distribusi Dompet / Kategori */}
             <section
               aria-labelledby="distribution-heading"
-              className="flex flex-col justify-between rounded-xl border border-[#EAECF0] bg-white p-5 lg:col-span-4"
+              className="flex flex-col justify-between rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5 md:rounded-xl lg:col-span-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2
@@ -1208,9 +1349,9 @@ export default function DashboardPage() {
             {/* Kolom Kiri (8/12): Tabel Transaksi Terbaru */}
             <section
               aria-labelledby="recent-activity-heading"
-              className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white lg:col-span-8"
+              className="overflow-hidden rounded-2xl border border-[#EAECF0] bg-white md:rounded-xl lg:col-span-8"
             >
-              <div className="flex items-center justify-between gap-2 px-5 py-4">
+              <div className="flex items-center justify-between gap-2 px-4 py-3.5 sm:px-5 sm:py-4">
                 <div>
                   <h2
                     id="recent-activity-heading"
@@ -1254,7 +1395,7 @@ export default function DashboardPage() {
                   <table className="w-full border-collapse text-left">
                     <thead>
                       <tr className="border-y border-[#EAECF0] bg-[#F9FAFB] text-[12px] font-medium text-[#6B7280]">
-                        <th scope="col" className="px-5 py-2.5 font-medium">
+                        <th scope="col" className="px-4 py-2.5 font-medium sm:px-5">
                           Transaksi
                         </th>
                         <th
@@ -1265,7 +1406,7 @@ export default function DashboardPage() {
                         </th>
                         <th
                           scope="col"
-                          className="px-5 py-2.5 text-right font-medium"
+                          className="px-4 py-2.5 text-right font-medium sm:px-5"
                         >
                           Nominal
                         </th>
@@ -1287,7 +1428,7 @@ export default function DashboardPage() {
                           tabIndex={0}
                           className="cursor-pointer transition-colors hover:bg-[#F8F9FB] focus-visible:bg-[#F3F1FF]"
                         >
-                          <td className="px-5 py-3">
+                          <td className="px-4 py-3 sm:px-5">
                             <div className="flex min-w-0 items-center gap-3">
                               <span
                                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
@@ -1346,7 +1487,7 @@ export default function DashboardPage() {
                                   ? "Split Item"
                                   : "Tanpa Kategori")}
                           </td>
-                          <td className="px-5 py-3 text-right">
+                          <td className="px-4 py-3 text-right sm:px-5">
                             <span
                               className={`text-[13px] font-semibold tabular-nums ${
                                 tx.type === "income"
@@ -1375,7 +1516,7 @@ export default function DashboardPage() {
             {/* Kolom Kanan (4/12): Ringkasan & Pengingat Otomatis */}
             <section
               aria-labelledby="insights-heading"
-              className="flex flex-col justify-between rounded-xl border border-[#EAECF0] bg-white p-5 lg:col-span-4"
+              className="flex flex-col justify-between rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5 md:rounded-xl lg:col-span-4"
             >
               <div>
                 <div className="mb-4 flex items-center gap-2">

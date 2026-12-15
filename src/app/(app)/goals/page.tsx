@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
+import { WalletPicker } from "@/components/WalletPicker";
 import {
   CATEGORY_COLOR_SWATCHES,
   CategoryIcon,
@@ -659,19 +661,16 @@ export default function GoalsPage() {
                 >
                   Tautkan ke Dompet (Opsional)
                 </label>
-                <select
+                <WalletPicker
                   id="goal-wallet"
+                  allowNone
+                  noneLabel="Alokasi Umum (Tanpa dompet spesifik)"
+                  noneSubtitle="Tidak ditautkan ke satu dompet tertentu"
+                  wallets={wallets}
                   value={walletId}
-                  onChange={(e) => setWalletId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                >
-                  <option value="">Alokasi Umum (Tanpa dompet spesifik)</option>
-                  {wallets.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setWalletId}
+                  title="Tautkan ke Dompet"
+                />
                 <p className="mt-1 text-xs text-[#6B7280]">
                   Dana yang dialokasikan akan memisahkan Saldo Dialokasikan dan
                   Saldo Bebas Pakai di Dashboard.
@@ -685,12 +684,12 @@ export default function GoalsPage() {
                 >
                   Tenggat Waktu (Opsional, WIB)
                 </label>
-                <input
+                <DatePicker
                   id="goal-deadline"
-                  type="date"
+                  allowClear
+                  placeholder="Pilih tenggat waktu"
                   value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827]"
+                  onChange={setDeadline}
                 />
               </div>
 

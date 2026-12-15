@@ -15,6 +15,9 @@ import {
   X,
 } from "lucide-react";
 import { useAppActions } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
+import { OptionPicker } from "@/components/OptionPicker";
+import { WalletPicker } from "@/components/WalletPicker";
 import { fetchJsonCached, getCachedApi } from "@/lib/client-cache";
 import {
   formatDateInputWIB,
@@ -413,17 +416,21 @@ export default function DebtsPage() {
           >
             Status
           </label>
-          <select
-            id="debt-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[44px] rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-          >
-            <option value="all">Semua Status</option>
-            <option value="unpaid">Belum Lunas</option>
-            <option value="partial">Cicilan</option>
-            <option value="paid">Lunas</option>
-          </select>
+          <div className="w-44">
+            <OptionPicker
+              id="debt-status-filter"
+              compact
+              title="Filter Status Hutang/Piutang"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "Semua Status" },
+                { value: "unpaid", label: "Belum Lunas", dotColor: "#C2410C" },
+                { value: "partial", label: "Cicilan", dotColor: "#D97706" },
+                { value: "paid", label: "Lunas", dotColor: "#047857" },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -726,15 +733,24 @@ export default function DebtsPage() {
                   >
                     Jenis Catatan
                   </label>
-                  <select
+                  <OptionPicker
                     id="debt-type"
+                    title="Jenis Catatan"
                     value={debtType}
-                    onChange={(e) => setDebtType(e.target.value as DebtType)}
-                    className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                  >
-                    <option value="payable">Hutang Saya (Saya berhutang)</option>
-                    <option value="receivable">Piutang (Orang lain berhutang ke saya)</option>
-                  </select>
+                    onChange={(val) => setDebtType(val as DebtType)}
+                    options={[
+                      {
+                        value: "payable",
+                        label: "Hutang Saya (Saya berhutang)",
+                        dotColor: "#C2410C",
+                      },
+                      {
+                        value: "receivable",
+                        label: "Piutang (Orang lain berhutang ke saya)",
+                        dotColor: "#047857",
+                      },
+                    ]}
+                  />
                 </div>
               )}
 
@@ -782,12 +798,12 @@ export default function DebtsPage() {
                 >
                   Tanggal Jatuh Tempo (Opsional, WIB)
                 </label>
-                <input
+                <DatePicker
                   id="debt-due"
-                  type="date"
+                  allowClear
+                  placeholder="Pilih jatuh tempo"
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827]"
+                  onChange={setDueDate}
                 />
               </div>
 
@@ -916,19 +932,16 @@ export default function DebtsPage() {
                 >
                   Sinkronkan ke Dompet (Otomatis Catat Transaksi)
                 </label>
-                <select
+                <WalletPicker
                   id="pay-wallet"
+                  allowNone
+                  noneLabel="Jangan ubah saldo dompet"
+                  noneSubtitle="Catat di riwayat hutang tanpa mutasi dompet"
+                  wallets={wallets}
                   value={payWalletId}
-                  onChange={(e) => setPayWalletId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827]"
-                >
-                  <option value="">Jangan ubah saldo dompet</option>
-                  {wallets.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setPayWalletId}
+                  title="Pilih Dompet Pembayaran"
+                />
                 <p className="mt-1 text-xs text-[#6B7280]">
                   {payWalletId
                     ? payingDebt.type === "payable"
@@ -945,12 +958,10 @@ export default function DebtsPage() {
                 >
                   Tanggal Pembayaran (WIB)
                 </label>
-                <input
+                <DatePicker
                   id="pay-date"
-                  type="date"
                   value={payDate}
-                  onChange={(e) => setPayDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827]"
+                  onChange={setPayDate}
                 />
               </div>
 
