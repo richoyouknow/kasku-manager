@@ -80,6 +80,13 @@ const PRESET_SAMPLES = [
     text: "Pembayaran QRIS di Kopi Kenangan sebesar Rp28.000 berhasil. Sisa saldo Rp2.100.000.",
   },
   {
+    label: "SeaBank QRIS Tanpa Rp",
+    appName: "SeaBank",
+    packageName: "id.co.bankbkemobile.digitalbank",
+    title: "Pembayaran QRIS berhasil",
+    text: "Pembayaran QRIS untuk Toko Amanah Pojur, SMBR S sebesar 6.000 telah berhasil.",
+  },
+  {
     label: "SeaBank Dana Masuk",
     appName: "SeaBank",
     packageName: "id.co.bankbkemobile.digitalbank",

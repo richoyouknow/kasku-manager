@@ -192,8 +192,10 @@ class FinanceNotificationService : NotificationListenerService() {
 
         if (title.isEmpty() && bodyText.isEmpty()) return
 
-        val hasRupiah = Regex("""\b(?:rp\.?|idr)\s*\d""", RegexOption.IGNORE_CASE)
-            .containsMatchIn("$title $bodyText")
+        val hasRupiah = Regex(
+            """\b(?:rp\.?|idr)\s*\d|\b(?:sebesar|senilai|nominal|sejumlah)\s+\d""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn("$title $bodyText")
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 && !hasRupiah) {
             return
         }

@@ -65,28 +65,37 @@ export const BANK_PACKAGE_LABELS: Record<string, string> = {
 
 const EWALLET_APPS = new Set(["GoPay", "OVO", "DANA", "ShopeePay"]);
 
+const PROMO_HARD_REJECT_PATTERNS = [
+  /\bcek\s+proteksi\b/i,
+  /\bproteksi\b[^.!?\n]{0,60}\bs\/?d\.?\s*(?:rp|idr)?\s*\d/i,
+  /\bmulai(?:\s+dari)?\s+(?:rp\.?|idr)\s*\d+(?:[.,]\d+)?(?:\s*\?!|[^\d]|$)/i,
+  /\b(?:terima\s*:\s*voucher|voucher\s+xtra|ambil\s*(?:&|dan)\s*pakai\s+voucher|beli\s+\d+\s+gratis\s+\d+)\b/i,
+  /\b(?:yuk,?\s*cek|cek\s+(?:caranya\s+)?di\s+sini|cek\s+di\s+aplikasi|cek\s+sekarang)\b/i,
+  /\b(?:ajukan\s+lagi|pinjaman\s+instant|pinjam\s+bpkb|daftar\s+qris|gratis\s+admin)\b/i,
+];
+
 const PROMO_ONLY_PATTERNS = [
   /\b(otp|kode\s+verifikasi|kode\s+rahasia|jangan\s+bagikan\s+kode|pin\s+transaksi)\b/i,
-  /\b(diskon\s+(?:hingga|s\/?d|sampai)|cashback\s+(?:hingga|s\/?d|sampai)|hemat\s+(?:hingga|s\/?d|sampai)|limit\s+(?:hingga|s\/?d|sampai))\b/i,
-  /\b(klaim\s+(?:voucher|sekarang|promo)|pakai\s+kode\s+promo|gratis\s+ongkir|menangkan\s+hadiah|undian|flash\s+sale|serbu\s+promo|cicilan\s+0%)\b/i,
+  /\b(diskon\s+(?:\d+%|hingga|s\/?d|sampai)|cashback\s+(?:\d+%|hingga|s\/?d|sampai)|hemat\s+(?:hingga|s\/?d|sampai)|limit\s+(?:hingga|s\/?d|sampai))\b/i,
+  /\b(klaim\s+(?:voucher|sekarang|promo|saldo)|pakai\s+kode\s+promo|gratis\s+ongkir|menangkan\s+hadiah|undian|flash\s+sale|serbu\s+(?:promo|rabu)|cicilan\s+0%)\b/i,
   /\b(dapatkan\s+(?:cashback|bonus|voucher|diskon|hadiah))\b/i,
 ];
 
 const COMPLETED_TX_MARKERS =
-  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|didebit|dikreditkan|dikredit|telah\s+membayar|berhasil\s+(?:bayar|kirim|transfer|top\s*up)|kamu\s+(?:berhasil|menerima|bayar|mengirim|kirim|dapat|mendapat)|isi\s+saldo|transaksi\s+(?:qris|berhasil|sebesar|masuk|keluar|debit|kredit)|transfer\s+(?:dari|ke|masuk|keluar|diterima)|pembayaran|pembelian|top\s*up\s+(?:berhasil|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai|bertambah|berkurang)\b/i;
+  /\b(berhasil|sukses|selesai|diterima|dibayar|dibayarkan|terdebit|didebit|dikreditkan|dikredit|telah\s+(?:berhasil|membayar|menerima|dikirim|terkirim)|baru\s+(?:melakukan|menerima)|berhasil\s+(?:bayar|kirim|transfer|top\s*up)|kamu\s+(?:berhasil|menerima|terima|bayar|mengirim|kirim|dapat|mendapat)|isi\s+saldo|transaksi\s+(?:qris|berhasil|sebesar|masuk|keluar|debit|kredit)|transfer\s+(?:dari|ke|kepada|senilai|sebesar|masuk|keluar|diterima)|pembayaran|pembelian|top\s*up\s+(?:berhasil|sukses|masuk)|dana\s+(?:masuk|keluar)|uang\s+(?:masuk|keluar)|tarik\s+tunai|bertambah|berkurang)\b/i;
 
 const INCOME_PATTERNS = [
   /\b(dana\s+masuk|uang\s+masuk|saldo\s+masuk|transfer\s+masuk|transfer\s+diterima|transaksi\s+masuk|transaksi\s+kredit|kredit\s+sebesar|dikreditkan|dikredit|mutasi\s+kredit)\b/i,
-  /\b(anda\s+menerima|kamu\s+(?:berhasil\s+)?(?:menerima|dapat|mendapat)|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
+  /\b(anda\s+menerima|baru\s+menerima|kamu\s+(?:berhasil\s+)?(?:menerima|terima|dapat|mendapat)|menerima\s+(?:transfer|dana|uang|pembayaran|saldo|cashback)|telah\s+diterima|berhasil\s+diterima)\b/i,
   /\b(transfer\s+dari|kiriman\s+dari|masuk\s+dari|masuk\s+ke\s+rekening|masuk\s+ke\s+saldo)\b/i,
   /\b(bunga\s+tabungan|refund\s+berhasil|pengembalian\s+dana|pencairan\s+dana|dana\s+kaget|bertambah)\b/i,
   /(?:^|[\s(])\+\s*(?:rp\.?|idr)\b/i,
 ];
 
 const EXPENSE_PATTERNS = [
-  /\b(pembayaran|pembayaran\s+qris|berhasil\s+(?:dibayar|bayar)|dibayar\s+ke|dibayarkan|telah\s+membayar|kamu\s+(?:bayar|mengirim|kirim)|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+ke|qris\s+di)\b/i,
-  /\b(transfer\s+ke|kamu\s+berhasil\s+transfer|transfer\s+keluar|dana\s+keluar|uang\s+keluar|transaksi\s+keluar|transaksi\s+debit|terdebit|didebit|debit\s+sebesar|mutasi\s+debit)\b/i,
-  /\b(kirim\s+(?:uang|dana)\s+ke|berhasil\s+(?:mengirim|kirim)|berhasil\s+dikirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit|berkurang)\b/i,
+  /\b(pembayaran|pembayaran\s+qris|berhasil\s+(?:dibayar|bayar)|dibayar\s+ke|dibayarkan|telah\s+membayar|kamu\s+(?:bayar|mengirim|kirim)|bayar\s+(?:ke|di|qris|tagihan)|transaksi\s+qris|qris\s+(?:ke|di|untuk))\b/i,
+  /\b(melakukan\s+transfer|transfer\s+(?:(?:senilai|sebesar|nominal)\s*(?:(?:rp\.?|idr)\s*)?[\d.,]+\s+)?(?:kepada|ke)|kamu\s+berhasil\s+transfer|transfer\s+keluar|dana\s+keluar|uang\s+keluar|transaksi\s+keluar|transaksi\s+debit|terdebit|didebit|debit\s+sebesar|mutasi\s+debit)\b/i,
+  /\b(kirim\s+(?:uang|dana)\s+(?:ke|kepada)|berhasil\s+(?:mengirim|kirim)|berhasil\s+dikirim|pembelian|belanja\s+di|tarik\s+tunai|biaya\s+admin|autodebet|auto\s*debit|berkurang)\b/i,
   /(?:^|[\s(])-\s*(?:rp\.?|idr)\b/i,
 ];
 
@@ -96,37 +105,65 @@ const EXPENSE_PATTERNS = [
  */
 export function stripBalanceClauses(text: string): string {
   return text.replace(
-    /\b(?:saldo\s+akhir|sisa\s+saldo|saldo\s+tersedia|saldo\s+efektif|saldo\s+sekarang|saldo\s+anda|ending\s+balance|available\s+balance|remaining\s+balance)\b(?:\s*[:=])?\s*(?:(?:rp\.?|idr)\s*\d+(?:[.,]\d+)*(?:,-)?|[^\n;]*?)(?=\s*\.(?:\s|$)|[;\n]|$)/gi,
+    /\b(?:saldo\s+akhir|sisa\s+saldo|saldo\s+tersedia|saldo\s+efektif|saldo\s+sekarang|saldo\s+anda|ending\s+balance|available\s+balance|remaining\s+balance)\b(?:\s*[:=])?\s*(?:(?:(?:rp\.?|idr)\s*)?\d+(?:[.,]\d+)*(?:,-)?|[^\n;]*?)(?=\s*\.(?:\s|$)|[;\n]|$)/gi,
     " "
   );
 }
 
+function parseIndonesianNumber(rawNum: string): number | null {
+  let parsed: number | null = null;
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(rawNum)) {
+    const [intPart, decPart] = rawNum.split(",");
+    parsed = Number(`${intPart.replace(/\./g, "")}.${decPart ?? "0"}`);
+  } else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(rawNum)) {
+    const [intPart, decPart] = rawNum.split(".");
+    parsed = Number(`${intPart.replace(/,/g, "")}.${decPart ?? "0"}`);
+  } else if (/^\d+[.,]\d{1,2}$/.test(rawNum)) {
+    parsed = Number(rawNum.replace(",", "."));
+  } else if (/^\d+$/.test(rawNum)) {
+    parsed = Number(rawNum);
+  }
+
+  if (parsed !== null && Number.isFinite(parsed) && parsed > 0 && parsed <= 1_000_000_000) {
+    return Math.round(parsed);
+  }
+  return null;
+}
+
 /**
- * Mengurai nominal Rupiah eksplisit (wajib memiliki penanda Rp / IDR) dari teks notifikasi.
+ * Mengurai nominal Rupiah eksplisit (Rp / IDR) atau nominal kontekstual bank Indonesia
+ * seperti "sebesar 6.000" atau "senilai 16.000".
  */
 export function extractRupiahAmount(text: string): number | null {
-  const regex =
+  const explicitRegex =
     /\b(?:rp\.?|idr)\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?:,-)?/gi;
 
   let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    const rawNum = match[1].trim();
-    let parsed: number | null = null;
+  while ((match = explicitRegex.exec(text)) !== null) {
+    const prefixWindow = text.slice(Math.max(0, match.index - 20), match.index);
+    const suffixWindow = text.slice(match.index + match[0].length, match.index + match[0].length + 10);
 
-    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(rawNum)) {
-      const [intPart, decPart] = rawNum.split(",");
-      parsed = Number(`${intPart.replace(/\./g, "")}.${decPart ?? "0"}`);
-    } else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(rawNum)) {
-      const [intPart, decPart] = rawNum.split(".");
-      parsed = Number(`${intPart.replace(/,/g, "")}.${decPart ?? "0"}`);
-    } else if (/^\d+[.,]\d{1,2}$/.test(rawNum)) {
-      parsed = Number(rawNum.replace(",", "."));
-    } else if (/^\d+$/.test(rawNum)) {
-      parsed = Number(rawNum);
+    // Abaikan angka batas promo ("s.d. Rp3,5JT", "s/d Rp100Rb", "mulai dari Rp1")
+    if (/(?:s\.?d\.?|s\/d|hingga|sampai|mulai(?:\s+dari)?)\s*$/i.test(prefixWindow)) {
+      continue;
+    }
+    if (/^\s*(?:rb|ribu|jt|juta|k|m)\b/i.test(suffixWindow)) {
+      continue;
     }
 
-    if (parsed !== null && Number.isFinite(parsed) && parsed > 0 && parsed <= 1_000_000_000) {
-      return Math.round(parsed);
+    const parsed = parseIndonesianNumber(match[1].trim());
+    if (parsed !== null) {
+      return parsed;
+    }
+  }
+
+  const contextualRegex =
+    /\b(?:sebesar|senilai|nominal|sejumlah)\s+(?:(?:rp\.?|idr)\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{3,9}(?:,\d{1,2})?)(?=\s|$|[.,;!?\-)])(?!\s*(?:%|persen|rb|ribu|jt|juta|coin|koin|poin|point))/gi;
+
+  while ((match = contextualRegex.exec(text)) !== null) {
+    const parsed = parseIndonesianNumber(match[1].trim());
+    if (parsed !== null && parsed >= 100) {
+      return parsed;
     }
   }
 
@@ -211,30 +248,30 @@ function extractTransactionTitle(
   appLabel: string,
   type: "income" | "expense"
 ): string {
-  // Cari pola merchant/penerima/pengirim: "di <Merchant>", "ke <Penerima>", "dari <Pengirim>"
+  // Cari pola merchant/penerima/pengirim: "untuk <Merchant>", "di <Merchant>", "kepada/ke <Penerima>", "dari <Pengirim>"
   const patterns: Array<{ regex: RegExp; prefix: string }> = [
     {
-      regex: /\bqris\s+(?:di|ke)\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|[.,;\n]|$)/i,
+      regex: /\bqris\s+(?:di|ke|untuk)\s+([A-Za-z0-9&'.,\-\s]{2,60}?)(?=\s+(?:sebesar|senilai|nominal|rp|idr|telah|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|\s*[;\n]|\.(?:\s|$)|$)/i,
       prefix: "QRIS ",
     },
     {
-      regex: /\b(?:pembayaran|bayar|membayar|belanja|transaksi)\s+(?:(?:sebesar\s+)?(?:rp\.?|idr)\s*[\d.,]+\s+)?(?:di|ke)\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|[.,;\n]|$)/i,
+      regex: /\b(?:pembayaran|bayar|membayar|belanja|transaksi)\s+(?:(?:sebesar|senilai|nominal)\s+)?(?:(?:rp\.?|idr)\s*[\d.,]+\s+)?(?:di|ke|untuk)\s+([A-Za-z0-9&'.,\-\s]{2,60}?)(?=\s+(?:sebesar|senilai|nominal|rp|idr|telah|pada|berhasil|sukses|tgl|tanggal|\d{2}[\/\-])|\s*[;\n]|\.(?:\s|$)|$)/i,
       prefix: "",
     },
     {
-      regex: /\btransfer\s+ke\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|no\.?|rek)|\s*-|[.,;\n]|$)/i,
+      regex: /\btransfer\s+(?:(?:senilai|sebesar|nominal)\s*(?:(?:rp\.?|idr)\s*)?[\d.,]+\s+)?(?:kepada|ke)\s+([A-Za-z0-9&'.\-\s]{2,50}?)(?=\s+(?:sebesar|senilai|nominal|rp|idr|telah|pada|berhasil|sukses|tgl|tanggal|no\.?|rek|\d{2}\s+[a-z]{3})|\s*-\s|[.;\n]|$)/i,
       prefix: "Transfer ke ",
     },
     {
-      regex: /\b(?:transfer|dana\s+masuk|uang\s+masuk|menerima(?:\s+dana|\s+transfer)?)\s+(?:(?:sebesar\s+)?(?:rp\.?|idr)\s*[\d.,]+\s+)?dari\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|no\.?|rek)|\s*-|[.,;\n]|$)/i,
+      regex: /\b(?:menerima(?:\s+dana|\s+transfer)?|transfer|dana\s+masuk|uang\s+masuk)\s+(?:(?:senilai|sebesar|nominal)\s*(?:(?:rp\.?|idr)\s*)?[\d.,]+\s+)?dari\s+([A-Za-z0-9&'.\-\s]{2,50}?)(?=\s+(?:sebesar|senilai|nominal|rp|idr|telah|pada|berhasil|sukses|tgl|tanggal|no\.?|rek|\d{2}\s+[a-z]{3})|\s*-\s|[.;\n]|$)/i,
       prefix: "Transfer dari ",
     },
     {
-      regex: /\b(?:kirim\s+(?:uang|dana)|mengirim)\s+(?:sebesar\s+)?(?:(?:rp\.?|idr)\s*[\d.,]+\s+)?ke\s+([A-Za-z0-9&'.\-\s]{2,40}?)(?=\s+(?:sebesar|rp|idr|pada|berhasil|sukses|no\.?|rek)|\s*-|[.,;\n]|$)/i,
+      regex: /\b(?:kirim\s+(?:uang|dana)|mengirim)\s+(?:(?:senilai|sebesar|nominal)\s+)?(?:(?:rp\.?|idr)\s*[\d.,]+\s+)?(?:kepada|ke)\s+([A-Za-z0-9&'.\-\s]{2,50}?)(?=\s+(?:sebesar|senilai|nominal|rp|idr|telah|pada|berhasil|sukses|no\.?|rek)|\s*-\s|[.;\n]|$)/i,
       prefix: "Transfer ke ",
     },
     {
-      regex: /\btop\s*up\s+([A-Za-z0-9&'.\-\s]{2,30}?)(?=\s+(?:sebesar|rp|idr|berhasil|sukses)|[.,;\n]|$)/i,
+      regex: /\btop\s*up\s+([A-Za-z0-9&'.\-\s]{2,30}?)(?=\s+(?:sebesar|senilai|rp|idr|berhasil|sukses)|[.,;\n]|$)/i,
       prefix: "Top Up ",
     },
   ];
@@ -403,9 +440,14 @@ export function parseBankNotification(
     };
   }
 
-  // 1. Wajib mengandung nominal Rupiah (Rp / IDR) sebelum strip saldo, dan setelah strip saldo
-  const hasAnyRupiah = /\b(?:rp\.?|idr)\s*\d/i.test(rawText);
-  if (!hasAnyRupiah) {
+  // 1. Wajib mengandung nominal Rupiah (Rp/IDR) ATAU angka kontekstual bank ("sebesar 6.000") dengan penanda transaksi
+  const hasCompletedMarker = COMPLETED_TX_MARKERS.test(rawText);
+  const hasExplicitRupiah = /\b(?:rp\.?|idr)\s*\d/i.test(rawText);
+  const hasContextualAmount =
+    hasCompletedMarker &&
+    /\b(?:sebesar|senilai|nominal|sejumlah)\s+(?:(?:rp\.?|idr)\s*)?\d/i.test(rawText);
+
+  if (!hasExplicitRupiah && !hasContextualAmount) {
     return {
       status: "ignored",
       reason: "Notifikasi tidak mengandung nominal Rupiah (Rp/IDR), diabaikan sebagai non-transaksi/promo.",
@@ -414,10 +456,10 @@ export function parseBankNotification(
     };
   }
 
-  // 2. Tolak notifikasi promo/OTP bila tidak ada penanda transaksi selesai
+  // 2. Tolak notifikasi promosi/asuransi/teaser yang bukan mutasi transaksi nyata
+  const isHardPromo = PROMO_HARD_REJECT_PATTERNS.some((p) => p.test(rawText));
   const isPromoLike = PROMO_ONLY_PATTERNS.some((p) => p.test(rawText));
-  const hasCompletedMarker = COMPLETED_TX_MARKERS.test(rawText);
-  if (isPromoLike && !hasCompletedMarker) {
+  if (isHardPromo || (isPromoLike && !hasCompletedMarker)) {
     return {
       status: "ignored",
       reason: "Terdeteksi sebagai notifikasi promo, penawaran, atau kode OTP.",
